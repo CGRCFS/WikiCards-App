@@ -247,7 +247,7 @@
   U("hcn910", 1, "col", ["wc"], { k: "heal", who: "self", p: .6, selfArmor: 8, n: "De type Acier", t: "Se blinde : récupère des PV et gagne de l'armure." });
   U("Mac JB", 1, "bag", ["wc"], { k: "multi", cnt: 2, p: .55, n: "Une-deux", t: "Enchaîne deux ennemis proches." });
   U("barb", 2, "mag", ["wc"], { k: "line", p: 1.3, n: "Barbelés", t: "Une ligne de barbelés traverse le plateau." });
-  U("et01le", 2, "sou", ["wc"], { k: "buff", who: "all", s: "as", v: .2, d: 4, m: 50, n: "Étoile filante", t: "Toute l'équipe gagne 20 % de vitesse d'attaque pendant 4 s." });
+  U("Etoile", 2, "sou", ["wc"], { k: "buff", who: "all", s: "as", v: .2, d: 4, m: 50, n: "Étoile filante", t: "Toute l'équipe gagne 20 % de vitesse d'attaque pendant 4 s." });
   U("kalibunny", 2, "sou", ["wc"], { k: "heal", who: "near", p: .9, n: "Câlin de lapin", t: "Soigne les alliés proches." });
   U("aymeric6103", 3, "tir", ["wc"], { k: "buff", who: "self", s: "as", v: .8, d: 5, n: "Oui Bon !", t: "S'énerve : +80 % de vitesse d'attaque pendant 5 s." });
   U("fr0mnowhere", 3, "tir", ["wc"], { k: "far", p: 1.1, n: "Sortie de nulle part", t: "Un tir surgi de nulle part sur l'ennemi le plus éloigné." });
