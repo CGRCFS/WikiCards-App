@@ -310,7 +310,7 @@
   U("Angela White", 5, "col", ["actx"], { k: "aoeS", p: 1.1, r: 2, stun: 1.8, n: "Présence", t: "Impose sa présence : étourdit tous les ennemis dans une large zone." });
   U("Riley Reid", 5, "str", ["actx"], { k: "buff", who: "all", s: "as", v: .35, d: 6, m: 60, n: "Tête d'affiche", t: "Toute l'équipe gagne 35 % de vitesse d'attaque pendant 6 s." });
   // les Docteurs envoyés par le TARDIS : [PV, dégâts, vitesse, portée, sort]
-  // --- Set 5 : 5 univers de 13 unités (en test, réservé aux admins) ---
+  // --- Set 5 : 5 univers de 13 unités ---
   CURSET = 5;
   U("Boule de Neige II", 1, "ass", ["da", "chat"], { k: "strike", p: .5, phys: 1, n: "Coup de griffe", t: "Un coup de griffe : critique garanti." });
   U("Kenny McCormick", 1, "bag", ["da"], { k: "strike", p: .9, pas: "revive", n: "Oh mon Dieu !", t: "Frappe sa cible. Passif « Ils ont tué Kenny ! » : revient une fois à la vie." });
@@ -385,7 +385,7 @@
     "Douzième Docteur": [2000, 110, .85, 3, { k: "stunall", p: .9, stun: [1.5, 1.5, 1.5], n: "Guitare sonique" }],
   };
   const DOCT = [["Premier Docteur", "Neuvième Docteur"], ["Dixième Docteur", "Onzième Docteur"], ["Douzième Docteur"]];
-  const SETN = { 1: "Set 1", 2: "Set 2", 3: "Set 3", 4: "Set 4", 5: "Set 5 (test)", mix: "Sets 1 et 2 mélangés", tous: "Tous les sets mélangés" };
+  const SETN = { 1: "Set 1", 2: "Set 2", 3: "Set 3", 4: "Set 4", 5: "Set 5", mix: "Sets 1 et 2 mélangés", tous: "Tous les sets mélangés" };
   let SET = SETS[1];
   // « tous les sets mélangés » : les cinq sets, sans doublon (Maghla est dans deux sets)
   const ALLSETS = () => [...new Set(SETS[1].concat(SETS[2], SETS[3], SETS[4], SETS[5]))];
@@ -1021,7 +1021,7 @@
       } catch (err) { note(err.message); } };
   }
   const evOpts = sel => `<option value="">Aucun</option><option value="hasard" ${sel === "hasard" ? "selected" : ""}>🎲 Au hasard (toujours un événement)</option><option value="surprise" ${sel === "surprise" ? "selected" : ""}>❓ Surprise (un événement ou aucun)</option>` + Object.keys(EVENTS).map(k => `<option value="${k}" ${sel === k ? "selected" : ""}>${EVENTS[k][0]} ${EVENTS[k][1]}</option>`).join("");
-  const pickSet = v => v === "alea" ? 1 + Math.floor(Math.random() * 4) : ({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, mix: "mix" })[v] || "tous";
+  const pickSet = v => v === "alea" ? 1 + Math.floor(Math.random() * 5) : ({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, mix: "mix" })[v] || "tous";
   const pickEvent = v => v === "surprise" && Math.random() < .25 ? null : v === "hasard" || v === "surprise" ? Object.keys(EVENTS)[Math.floor(Math.random() * Object.keys(EVENTS).length)] : EVENTS[v] ? v : null;
   function mpRoom() { MP.sig = null; MP.gid = null; root.innerHTML = `<div class="ar-menu"><h1>⚔️ Salon</h1><div id="ar-room"><p>Connexion…</p></div></div>`;
     root.onclick = async e => { const a = e.target.closest("[data-act]"); if (!a) return;
@@ -1044,7 +1044,7 @@
     if (d.status !== "jeu") { if (G && G.mp && G.phase !== "over") { note("La partie a été arrêtée."); stopLoop(); clearInterval(UI.timer); G = null; mpRoom(); return; } if (G) return;
       const sig = JSON.stringify([d.players, d.host]); if (sig === MP.sig) return; MP.sig = sig; const b = root.querySelector("#ar-room"); if (!b) return;
       b.innerHTML = `<div class="ar-box"><h3>Joueurs (${d.players.length}/8)</h3>${d.players.map(p => `<div class="ar-lrow"><b>${esc(API.name(p.u))}${p.u === d.host ? " 👑" : ""}</b><span>${p.on ? "connecté" : "absent"}</span></div>`).join("")}</div>
-        ${MP.host ? `<div class="ar-box"><h3>Réglages</h3><label class="ar-opt">Cartes <select id="ar-mpset"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option>${API.admin ? `<option value="5">Set 5 (65 unités, test admin)</option>` : ""}<option value="tous">Tous les sets mélangés (324 unités)</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label><label class="ar-opt">Mode <select id="ar-mpmode"><option value="solo">Chacun pour soi</option><option value="duo">Duo (équipes de 2 dans l'ordre de la liste)</option></select></label><p class="ar-hint">En duo : le 1er et le 2e joueur font équipe, le 3e et le 4e, etc. Un joueur seul reçoit un bot comme coéquipier, et les places libres sont toujours tenues par des bots.</p><label class="ar-opt">Bots sur les places libres <select id="ar-mpbots"><option value="oui">Oui</option><option value="non">Non</option></select></label><label class="ar-opt">Difficulté des bots <select id="ar-mpdiff"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="variable">🎲 Variable (une difficulté par bot)</option></select></label><label class="ar-opt">Événement <select id="ar-mpev">${evOpts("hasard")}</select></label></div>
+        ${MP.host ? `<div class="ar-box"><h3>Réglages</h3><label class="ar-opt">Cartes <select id="ar-mpset"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option><option value="5">Set 5 (65 unités)</option><option value="tous">Tous les sets mélangés (324 unités)</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label><label class="ar-opt">Mode <select id="ar-mpmode"><option value="solo">Chacun pour soi</option><option value="duo">Duo (équipes de 2 dans l'ordre de la liste)</option></select></label><p class="ar-hint">En duo : le 1er et le 2e joueur font équipe, le 3e et le 4e, etc. Un joueur seul reçoit un bot comme coéquipier, et les places libres sont toujours tenues par des bots.</p><label class="ar-opt">Bots sur les places libres <select id="ar-mpbots"><option value="oui">Oui</option><option value="non">Non</option></select></label><label class="ar-opt">Difficulté des bots <select id="ar-mpdiff"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="variable">🎲 Variable (une difficulté par bot)</option></select></label><label class="ar-opt">Événement <select id="ar-mpev">${evOpts("hasard")}</select></label></div>
         <div class="ar-row"><button class="ar-b big go" data-act="mpstart">Lancer la partie</button><button class="ar-b" data-act="mpquit">Fermer le salon</button></div>` : `<p>En attente de l'hôte…</p><div class="ar-row"><button class="ar-b" data-act="mpquit">Quitter le salon</button></div>`}`; }
   }
   function mpBegin(s) {
@@ -1140,7 +1140,7 @@
       ${(() => { const sv = loadSave(); if (!sv || sv.mp) return ""; const r = sv.G.ri, st = r < 3 ? 1 : 2 + Math.floor((r - 3) / 7), k = r < 3 ? r + 1 : (r - 3) % 7 + 1; return `<div class="ar-box ar-resume"><h3>Partie en cours</h3><p>${sv.G.duo ? "Duo" : "Solo"} · manche ${st}-${k} · ❤️ ${Math.max(0, sv.G.players[sv.G.mei].hp)}</p><button class="ar-b big go" data-act="resume">▶ Reprendre</button></div>`; })()}
       <div class="ar-box"><h3>Solo contre 7 bots</h3>
         <div class="ar-diff"><span>Difficulté :</span>${[["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"], ["variable", "🎲 Variable"]].map(([k, l]) => `<button class="ar-b ${k === "normal" ? "on" : ""}" data-diff="${k}">${l}</button>`).join("")}</div><p class="ar-hint">Variable : chaque bot a sa propre difficulté, tirée au hasard.</p>
-        <label class="ar-opt">Cartes <select id="ar-set"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option>${API.admin ? `<option value="5">Set 5 (65 unités, test admin)</option>` : ""}<option value="tous">Tous les sets mélangés (324 unités)</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label>
+        <label class="ar-opt">Cartes <select id="ar-set"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option><option value="5">Set 5 (65 unités)</option><option value="tous">Tous les sets mélangés (324 unités)</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label>
         <label class="ar-opt">Mode <select id="ar-mode"><option value="solo">Chacun pour soi</option><option value="duo">Duo : toi et un bot contre 3 équipes</option></select></label>
         <label class="ar-opt">Événement <select id="ar-ev">${evOpts("")}</select></label>
         <button class="ar-b big go" data-act="start">Jouer en solo</button></div>
