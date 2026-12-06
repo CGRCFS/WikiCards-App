@@ -389,23 +389,65 @@
   F("pain", "de", "ticket", "Ticket à gratter", "🎫", "Gagne 1 or par élimination (2 max par combat).", "Tôt dans la partie, sur l'unité qui achève les ennemis.");
   F("de", "de", "des", "Paire de dés", "🎲", "+15 % de chance de critique en plus (45 % au total).", "Assassins et Tireurs.");
   const isComp = id => !!COMP[id];
+  /* ---------- objets spéciaux : radieux, artefacts, emblèmes, outils (jamais fabriqués : enclumes et carrousel) ---------- */
+  const SP = id => (ITEM[id] || {}).sp || "", BASEK = Object.keys(ITEM).filter(k => ITEM[k].mk), ARTK = [], EMB = k => "emb_" + k;
+  BASEK.forEach(k => { const I = ITEM[k], st = {}; Object.keys(I.st).forEach(a => st[a] = I.st[a] * 2); ITEM["r_" + k] = { id: "r_" + k, n: I.n + " radieux", ic: I.ic, sp: "rad", base: k, st, t: I.t + " Radieux : statistiques doublées et +10 % de dégâts infligés.", tip: I.tip }; });
+  const ARTI = (id, n, ic, st, t, tip, fx) => { ITEM[id] = { id, n, ic, sp: "art", st, t, tip, fx: fx || {} }; ARTK.push(id); };
+  ARTI("couronne", "Couronne en carton", "👑", { hp: 400, ad: .2, sp: .2 }, "Un peu de tout, en grand : des PV, des dégâts et de la puissance.", "Ton meilleur porteur, quel qu'il soit.");
+  ARTI("sablier", "Sablier", "⏳", { mana: 40 }, "+8 mana à chaque attaque.", "Une unité dont le sort change le combat.", { manaAtk: 8 });
+  ARTI("trefle", "Trèfle à quatre feuilles", "🍀", { crit: .3 }, "+25 % de chance d'esquiver.", "Assassins et Tireurs fragiles.", { dodge: .25 });
+  ARTI("couvercle", "Couvercle de poubelle", "🗑️", { ar: 60, mr: 60 }, "Subit 12 % de dégâts en moins.", "Le Colosse de première ligne.", { red: .12 });
+  ARTI("dentier", "Dentier de vampire", "🧛", { ad: .3 }, "+25 % de vol de vie.", "Bagarreurs et Assassins.", { ls: .25 });
+  ARTI("jumelles", "Jumelles", "🔭", { as: .3 }, "+2 cases de portée.", "Tireurs et Mages : ils frappent depuis le fond.", { range: 2 });
+  ARTI("megaphone", "Mégaphone", "📢", { sp: .5, mana: 20 }, "+10 % de dégâts infligés.", "Les Mages et tous ceux qui comptent sur leur sort.", { amp: .1 });
+  Object.keys(ORI).concat(Object.keys(CLS)).forEach(k => { ITEM[EMB(k)] = { id: EMB(k), n: "Emblème " + TNAME(k), ic: TICO(k), sp: "emb", tr: k, st: { hp: 120 }, t: `Le porteur compte comme « ${TNAME(k)} » en plus de ses propres synergies.`, tip: "Sur une unité solide qui n'a pas déjà cette synergie." }; });
+  ITEM.reforge = { id: "reforge", n: "Reforgeur", ic: "🔨", sp: "tool", st: {}, t: "Usage unique. Sur une unité : chacun de ses objets est remplacé par un autre du même type. Sur un objet de ta réserve : il est remplacé.", tip: "Quand le hasard t'a donné le mauvais objet." };
+  ITEM.separe = { id: "separe", n: "Séparateur", ic: "✂️", sp: "tool", st: {}, t: "Usage unique. Sur une unité ou sur un objet de ta réserve : les objets fabriqués redeviennent deux composants.", tip: "Pour refaire tes fusions autrement." };
+  const SPN = { rad: "radieux", art: "artefact", emb: "emblème", tool: "outil" };
+  const shuf = (L, R) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L; };
+  const setTraits = () => { const s = new Set(); SET.forEach(n => [...UN[n].o, UN[n].cl].forEach(k => s.add(k))); return [...s]; };
+  // un autre objet du même type (reforgeur)
+  const reroll1 = (id, R) => { const pool = (isComp(id) ? CK : SP(id) === "rad" ? BASEK.map(k => "r_" + k) : SP(id) === "art" ? ARTK : SP(id) === "emb" ? setTraits().map(EMB) : SP(id) ? [id] : BASEK).filter(k => k !== id); return pool.length ? pool[Math.floor(R() * pool.length)] : id; };
+  const split1 = id => ITEM[id] && ITEM[id].mk ? ITEM[id].mk.slice() : [id];
   // pose un objet sur une unité : deux composants fusionnent ; 3 objets max
   function equip(x, id) {
-    x.it = x.it || [];
+    x.it = x.it || []; equip.err = "3 objets maximum par unité.";
+    if (SP(id) === "tool") { equip.err = "Un outil s'utilise, il ne se porte pas."; return null; }
+    if (SP(id) === "emb") { const d = UN[x.n], k = ITEM[id].tr; if (x.it.includes(id) || d && [...d.o, d.cl].includes(k)) { equip.err = "Cette unité a déjà cette synergie."; return null; } }
     if (isComp(id)) { const j = x.it.findIndex(isComp); if (j >= 0) { const f = FUS[[x.it[j], id].sort().join("+")]; x.it[j] = f; return f; } }
     if (x.it.length >= 3) return null; x.it.push(id); return id;
   }
-  function giveItems(p, nc, nf) { const got = []; for (let i = 0; i < nc; i++) got.push(CK[Math.floor(G.rng() * CK.length)]); const FK = Object.keys(ITEM).filter(k => !isComp(k)); for (let i = 0; i < nf; i++) got.push(FK[Math.floor(G.rng() * FK.length)]); p.items.push(...got); return got; }
-  // butin du joueur : un objet au choix parmi trois, le reste au hasard (les bots prennent tout au hasard)
+  function giveItems(p, nc, nf) { const got = []; for (let i = 0; i < nc; i++) got.push(CK[Math.floor(G.rng() * CK.length)]); const FK = BASEK; for (let i = 0; i < nf; i++) got.push(FK[Math.floor(G.rng() * FK.length)]); p.items.push(...got); return got; }
+  // butin du joueur : une enclume (un objet au choix parmi quatre), le reste au hasard (les bots prennent tout au hasard)
   function loot(p, nc, nf) {
     if (p !== G.me || p.bot) return giveItems(p, nc, nf);
-    const pick3 = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(G.rng() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L.slice(0, 3); };
-    if (nf > 0) { p.choices.push({ t: "loot", opts: pick3(Object.keys(ITEM).filter(k => !isComp(k))) }); return giveItems(p, nc, nf - 1); }
-    if (nc > 0) { p.choices.push({ t: "loot", opts: pick3(CK) }); return giveItems(p, nc - 1, 0); }
+    if (nf > 0) { p.choices.push({ t: "loot", kind: "obj", opts: shuf(BASEK, G.rng).slice(0, 4) }); return giveItems(p, nc, nf - 1); }
+    if (nc > 0) { p.choices.push({ t: "loot", kind: "comp", opts: shuf(CK, G.rng).slice(0, 4) }); return giveItems(p, nc - 1, 0); }
     return [];
   }
+  // enclume spéciale après un boss : emblèmes (acte 2), artefacts (acte 3), objets radieux (ensuite) ; une enclume de secours si on perd
+  function bossAnvil(p, st, won) {
+    const kind = !won ? "outil" : st <= 2 ? "emb" : st === 3 ? "art" : "rad";
+    const opts = kind === "outil" ? ["reforge", "separe"].concat(shuf(CK, G.rng).slice(0, 2)) : kind === "emb" ? shuf(setTraits().map(EMB), G.rng).slice(0, 4) : kind === "art" ? shuf(ARTK, G.rng).slice(0, 4) : shuf(BASEK, G.rng).slice(0, 4).map(k => "r_" + k);
+    if (p === G.me && !p.bot) p.choices.push({ t: "loot", kind, opts }); else if (won) p.items.push(opts[0]);
+    return kind;
+  }
+  /* ---------- carrousel : au milieu de chaque acte, une unité avec son objet ; les joueurs les plus mal en point se servent en premier ---------- */
+  const isCar = ri => { const i = roundInfo(ri); return i.st >= 2 && i.k === 4; };
+  function carGive(p, o) { const i = p.bench.indexOf(null); if (G.pool[o.n] > 0) G.pool[o.n]--; if (i >= 0) { p.bench[i] = { n: o.n, star: 1 }; merge(p); } else p.gold += UN[o.n].c; p.items.push(o.it); }
+  function carousel() {
+    const st = G.info.st, R = G.rng, alive = G.players.filter(p => p.alive).sort((a, b) => a.hp - b.hp || a.id - b.id), me = G.me.alive && !G.me.bot ? alive.indexOf(G.me) : -1;
+    const costs = st <= 2 ? [1, 2] : st === 3 ? [2, 3] : st === 4 ? [3, 4] : [4, 5]; let U = SET.filter(n => costs.includes(UN[n].c) && G.pool[n] > 0); if (!U.length) U = SET.filter(n => costs.includes(UN[n].c));
+    const mk = () => ({ n: U[Math.floor(R() * U.length)], it: st >= 4 ? BASEK[Math.floor(R() * BASEK.length)] : CK[Math.floor(R() * CK.length)] });
+    const offers = alive.map(mk); offers.push(mk());
+    { const o = offers[Math.floor(R() * offers.length)], T = setTraits(); o.it = st <= 2 ? "reforge" : R() < .5 ? EMB(T[Math.floor(R() * T.length)]) : "separe"; }
+    alive.forEach((p, i) => { if (i === me) return; const first = me >= 0 && i < me, free = offers.filter(o => o.by == null);
+      const o = first && free.length ? free[Math.floor(R() * free.length)] : mk(); if (first) o.by = p.bot || !G.mp ? p.name : "";
+      if (p.bot && (!G.mp || MP.host)) carGive(p, o); });
+    if (me >= 0) G.me.choices.push({ t: "car", opts: offers });
+  }
   // applique un choix en attente (i = option choisie)
-  function choose(p, i) { const c = p.choices.shift(); if (!c) return null; const id = c.opts[Math.max(0, Math.min(c.opts.length - 1, i || 0))]; if (c.t === "aug") takeAug(p, id); else p.items.push(id); return { t: c.t, id }; }
+  function choose(p, i) { const c = p.choices.shift(); if (!c) return null; const id = c.opts[Math.max(0, Math.min(c.opts.length - 1, i || 0))]; if (c.t === "car") { const o = id && id.by == null ? id : c.opts.find(x => x.by == null); if (o) carGive(p, o); return { t: "car", id: o }; } if (c.t === "aug") takeAug(p, id); else p.items.push(id); return { t: c.t, id }; }
   function takeItems(p, x) { if (x.it && x.it.length) { p.items.push(...x.it); x.it = []; } }
   const ODDS = [[100, 0, 0, 0, 0], [100, 0, 0, 0, 0], [75, 25, 0, 0, 0], [55, 30, 15, 0, 0], [45, 33, 20, 2, 0], [30, 40, 25, 5, 0], [19, 30, 40, 10, 1], [17, 24, 32, 24, 3], [15, 18, 25, 30, 12]];
   const XPN = [2, 2, 6, 10, 20, 36, 56, 80], POOLN = [22, 20, 17, 10, 9], STAGEDMG = [0, 0, 2, 3, 5, 7, 10, 15, 20, 30];
@@ -452,7 +494,7 @@
   const ROWS = 8, COLS = 7;
   const hd = (r1, c1, r2, c2) => { const x1 = c1 - (r1 - (r1 & 1)) / 2, x2 = c2 - (r2 - (r2 & 1)) / 2, dx = x1 - x2, dz = r1 - r2; return Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dx + dz)); };
   const dist = (a, b) => hd(a.R, a.C, b.R, b.C);
-  function traitsOf(list, aug) { const seen = new Set(), n = {}; list.forEach(x => { if (seen.has(x.n) || !UN[x.n]) return; seen.add(x.n); const d = UN[x.n]; [...d.o, d.cl].forEach(k => n[k] = (n[k] || 0) + 1); }); if (aug && aug.includes("chats2") && n.chat) n.chat *= 2; if (EVT === "chats" && list.length) n.chat = (n.chat || 0) + 1; return n; }
+  function traitsOf(list, aug) { const seen = new Set(), n = {}; list.forEach(x => { if (!UN[x.n]) return; (x.it || []).forEach(id => { const I = ITEM[id], d = UN[x.n]; if (I && I.tr && !d.o.includes(I.tr) && d.cl !== I.tr) n[I.tr] = (n[I.tr] || 0) + 1; }); if (seen.has(x.n)) return; seen.add(x.n); const d = UN[x.n]; [...d.o, d.cl].forEach(k => n[k] = (n[k] || 0) + 1); }); if (aug && aug.includes("chats2") && n.chat) n.chat *= 2; if (EVT === "chats" && list.length) n.chat = (n.chat || 0) + 1; return n; }
   const TR3 = { hor: { t: [3, 5, 7, 9], v: [[12], [25], [40], [60]] }, jv: { t: [3, 5, 7, 9], v: [[8], [16], [26], [40]] } };
   let CURT = 0;   // 3 pendant une partie du set 3 (13 unités par univers : paliers 3 / 5 / 7 / 9)
   const TRof = k => CURT && TR3[k] ? Object.assign({}, TR[k], TR3[k]) : TR[k];
@@ -469,7 +511,8 @@
     if (EVT === "lune") u.as *= 1.25; if (EVT === "geants") u.maxhp *= 1.5;
     if (u.spell && u.spell.k === "tardis") { u.still = true; u.manaS = 12; u.mana = 45; u.ad = 0; }
     u.items = (x.it || []).slice(); u.it = {};
-    u.items.forEach(id => { const I = ITEM[id], st = I.st; u.it[id] = 1; if (st.ad) u.ad *= 1 + st.ad; if (st.as) u.as *= 1 + st.as; if (st.sp) u.sp += st.sp; if (st.mana) u.mana += st.mana; if (st.ar) u.armor += st.ar; if (st.mr) u.mr += st.mr; if (st.hp) u.maxhp += st.hp; if (st.crit) u.critC += st.crit; });
+    u.items.forEach(id => { const I = ITEM[id], st = I.st, fx = I.fx; u.it[I.base || id] = 1; if (I.sp === "rad") u.amp += .1; if (fx) { if (fx.manaAtk) u.manaAtk += fx.manaAtk; if (fx.dodge) u.dodge += fx.dodge; if (fx.red) u.red += fx.red; if (fx.ls) u.ls += fx.ls; if (fx.range) u.range += fx.range; if (fx.amp) u.amp += fx.amp; }
+      if (I.tr && u.o && !u.o.includes(I.tr) && u.cl !== I.tr) u.o = u.o.concat(I.tr); if (st.ad) u.ad *= 1 + st.ad; if (st.as) u.as *= 1 + st.as; if (st.sp) u.sp += st.sp; if (st.mana) u.mana += st.mana; if (st.ar) u.armor += st.ar; if (st.mr) u.mr += st.mr; if (st.hp) u.maxhp += st.hp; if (st.crit) u.critC += st.crit; });
     const I = u.it; if (I.opinel) u.pen = .3; if (I.tournevis) u.ls += .15; if (I.pelle) u.manaAtk += 6; if (I.ciseaux) u.critD += .35; if (I.ventilo) u.range += 1; if (I.elastique) u.dodge += .2; if (I.gourde) u.regen += .02;
     if (I.calculatrice) u.sp += .35; if (I.wd40) u.red += .15; if (I.raclette) u.maxhp += 300; if (I.des) u.critC += .15; if (I.doudou) u.doudou = true; if (I.banane) u.banT = 4;
     u.R = side ? 3 - x.r : 4 + x.r; u.C = side ? 6 - x.c : x.c;
@@ -652,7 +695,7 @@
   const newPlayer = (id, name, bot) => ({ id, name, bot, hp: 100, gold: 0, lvl: 1, xp: 0, board: [], bench: Array(9).fill(null), items: [], aug: [], choices: [], streak: 0, alive: true, shop: [], lock: false, place: 0 });
   // o : { event, humans: [{ uid, name }], me: index, bots: bool } pour le multijoueur
   function newGame(diff, seed, o) {
-    o = o || {}; seed = seed || (Date.now() & 0x7fffffff); const rng = rng32(seed), names = BOTN.slice().sort(() => rng() - .5), AV = ["👑", "🦊", "🐸", "🐼", "🐙", "🦉", "🐷", "🐯", "🦄"];
+    o = o || {}; seed = seed || (Date.now() & 0x7fffffff); if (typeof PREF !== "undefined") PREF.pick = {}; const rng = rng32(seed), names = BOTN.slice().sort(() => rng() - .5), AV = ["👑", "🦊", "🐸", "🐼", "🐙", "🦉", "🐷", "🐯", "🦄"];
     EVT = o.event && EVENTS[o.event] ? o.event : null; SET = o.set === "mix" ? SETS[1].concat(SETS[2]) : SETS[o.set] || SETS[1]; CURT = o.set === 3 || o.set === 4 ? o.set : 0;
     G = { set: o.set || 1, duo: !!o.duo, teams: [0, 1, 2, 3].map(() => ({ hp: 100 })), diff, seed, rng, event: EVT, stat: { fights: 0, wins: 0 }, ri: 0, phase: "plan", players: [], pool: {}, out: 0, log: [], hist: {}, mp: !!o.humans };
     const H = o.humans || [{ name: "Toi" }]; H.forEach((h, i) => { const p = newPlayer(i, h.name, false); p.uid = h.uid || null; p.av = AV[i]; G.players.push(p); });
@@ -710,6 +753,12 @@
     // duo en solo : le bot coéquipier offre l'unité qui te manque pour une fusion
     if (G.duo && !G.mp && G.me.alive) { const m = G.players.find(q => q.team === G.me.team && q !== G.me); if (m && m.bot && m.alive) { const me = G.me, i = m.bench.findIndex(x => x && x.star === 1 && owned(me).filter(y => y.n === x.n && y.star === 1).length === 2), slot = me.bench.indexOf(null);
         if (i >= 0 && slot >= 0) { const x = m.bench[i]; m.bench[i] = null; me.bench[slot] = x; merge(me); G.msg = `🎁 ${m.name} t'offre ${x.n} : fusion ★★ !`; } } }
+    if (isCar(ri) && !G.spec) carousel();
+  }
+  // prochain adversaire : le tirage est fixé par la graine de la partie, on peut donc l'annoncer pendant la préparation
+  function nextFoe() {
+    if (!G || G.phase === "over" || G.spec || !G.me.alive) return null; const inf = G.info; if (inf.pve >= 0) return { pve: 1, boss: inf.boss }; if (EVT === "brouillard") return { fog: 1 };
+    const sv = G.fights; let f = null; try { f = prepareFights(); } catch (_) {} G.fights = sv; if (!f) return null; const q = f.a === G.me ? (f.b || f.ghost) : f.a; return q ? { p: q, ghost: f.a === G.me && !f.b } : null;
   }
   /* ---------- bots ---------- */
   function botTurn(p) {
@@ -770,7 +819,7 @@
     let ra, rb = null;
     if (inf.pve >= 0) { const t = inf.boss ? BOSS[inf.boss].t : 0, w = S.win === 0;
       if (w) { win(f.a, 0); f.a.gold += t ? 2 + t * 2 : 2; ra = { w: 1 }; } else ra = { w: 0, d: lose(f.a, inf.boss ? 2 + t * 2 : S.left[1]) };
-      ra.it = t ? (w ? loot(f.a, t === 3 ? 1 : 2, t) : loot(f.a, 1, 0)) : loot(f.a, 1, 0); ra.pick = f.a === G.me && !f.a.bot; }
+      ra.it = t ? (w ? loot(f.a, t === 3 ? 1 : 2, t) : loot(f.a, 1, 0)) : loot(f.a, 1, 0); ra.pick = f.a === G.me && !f.a.bot; if (t) ra.anv = bossAnvil(f.a, inf.st, w); }
     else if (S.win === 0) { win(f.a, 0); ra = { w: 1 }; if (f.b) rb = { w: 0, d: lose(f.b, S.left[0]) }; }
     else if (S.win === 1) { ra = { w: 0, d: lose(f.a, S.left[1]) }; if (f.b) { win(f.b, 1); rb = { w: 1 }; } }
     else { ra = { w: 0, d: lose(f.a, 1) }; if (f.b) rb = { w: 0, d: lose(f.b, 1) }; }
@@ -900,6 +949,7 @@
   async function mpTick() {
     if (!root || !MP.room) return mpStop(); let d; try { d = await rpc("room_state", { p_room: MP.room, p_after: 0 }); } catch (e) { mpStop(); MP.room = null; note(e.message); if (!G) menu(); return; }
     if (!root || !MP.room) return; MP.st = d; MP.host = d.host === API.uid; const s = d.state || {};
+    { const M = d.msgs || [], mx = M.reduce((a, m) => Math.max(a, +m.id || 0), 0); if (MP.lastMsg == null) MP.lastMsg = mx; else { if (G) M.forEach(m => { if (m.id > MP.lastMsg && m.u !== API.uid && typeof m.b === "string" && m.b.startsWith("§e")) emoteOf(G.players.find(p => p.uid === m.u), m.b.slice(2)); }); MP.lastMsg = Math.max(MP.lastMsg, mx); } }
     if (!G && d.status === "jeu" && MP.deadGid && MP.deadGid === s.gid) { if (s.r !== MP.sent) { MP.sent = s.r; rpc("ar_submit", { p_room: MP.room, p_r: s.r, p_data: { dead: 1 } }).catch(() => {}); } const b = root.querySelector("#ar-room"); if (b && !b.dataset.w) { b.dataset.w = 1; b.innerHTML = `<p>La partie continue sans toi. Tu pourras rejouer quand elle sera terminée.</p><div class="ar-row"><button class="ar-b" data-act="mpquit">Quitter le salon</button></div>`; } return; }
     if (d.status === "jeu" && s.gid && s.gid !== MP.gid) { if ((s.order || []).includes(API.uid) && s.r === 0 && !s.prev) return mpBegin(s); if (!G) { const sv = loadSave(); if (sv && sv.mp && sv.gid === s.gid && (sv.G.ri === s.r || sv.G.ri === s.r - 1 && s.prev && s.prev.r === sv.G.ri)) { MP.gid = s.gid; MP.gifts = []; music("main"); restore(sv); const un = b => (b || []).filter(x => UN[x.n]).map(x => ({ n: x.n, star: x.s || 1, r: x.r, c: x.c, it: x.it || [] }));
           if (sv.G.ri === s.r) { const mine = (s.by || {})[API.uid]; if (mine) { G.phase = "wait"; MP.sent = G.ri; MP.snap = un(mine.b || G.lastSub); MP.snapAug = mine.aug || G.lastAug || []; drawAll(); } else startTimer(); }
@@ -965,8 +1015,25 @@
   let API = null, root = null, UI = { sel: null, speed: 1, timer: null, tleft: 0, sim: null, loop: null, info: null };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
   const $ = s => root.querySelector(s);
-  const artOf = n => { const id = IDS[n] || IDS[(UN[n] || {}).n]; const a = (API && id && API.art(id)) || {}; const o = API && API.own && id ? API.own(id) : null; return { url: a.url || "", px: a.px == null ? 50 : a.px, py: a.py == null ? 25 : a.py, nm: a.nm || n, own: o ? (o.s ? "S" : o.r === "M" || o.r === "L" ? o.r : "") : "" }; };
-  const bg = n => { const a = artOf(n); return a.url ? `background-image:url('${String(a.url).replace(/'/g, "%27")}');background-position:${a.px}% ${a.py}%` : ""; };
+  /* ---------- apparence : avatar, plateau, effet de victoire, images personnalisées des autres joueurs (purement esthétique) ---------- */
+  const PREF = { me: {}, all: {}, stats: { games: 0, wins: 0, top: 0 }, arts: {}, pick: {} };
+  const BOARDS = [["", "Pelouse", "plateau de base", () => true], ["sable", "Plage", "1 partie terminée", s => s.games >= 1], ["nuit", "Nuit étoilée", "5 parties terminées", s => s.games >= 5], ["lave", "Volcan", "1 victoire", s => s.wins >= 1], ["neige", "Banquise", "3 podiums", s => s.top >= 3], ["cahier", "Cahier d'écolier", "15 parties terminées", s => s.games >= 15], ["neon", "Néon", "10 podiums", s => s.top >= 10], ["or", "Salle du trône", "5 victoires", s => s.wins >= 5]];
+  const VFX = [["", "Aucun", "🚫", "effet de base", () => true], ["confettis", "Confettis", "🎉", "3 parties terminées", s => s.games >= 3], ["coeurs", "Cœurs", "💖", "2 podiums", s => s.top >= 2], ["pieces", "Pluie de pièces", "🪙", "1 victoire", s => s.wins >= 1], ["feu", "Feu d'artifice", "🎆", "3 victoires", s => s.wins >= 3], ["eclairs", "Éclairs", "⚡", "8 podiums", s => s.top >= 8], ["etoiles", "Pluie d'étoiles", "🌟", "25 parties terminées", s => s.games >= 25]];
+  const VFXP = { confettis: ["🎉", "🎊", "✨"], coeurs: ["💖", "💗", "💘"], pieces: ["🪙", "💰", "🪙"], feu: ["🎆", "🎇", "✨"], eclairs: ["⚡", "🌩️", "⚡"], etoiles: ["🌟", "⭐", "💫"] };
+  const EMOS = ["👍", "😂", "😭", "😡", "😱", "🫡", "🤝", "GG"];
+  async function prefLoad() {
+    try { const d = await rpc("ar_prefs"); PREF.me = d.me || {}; PREF.all = d.all || {}; PREF.stats = d.stats || PREF.stats; } catch (_) {}
+    try { PREF.arts = await rpc("ar_arts", { p_ids: [...new Set(Object.values(IDS))] }) || {}; PREF.pick = {}; } catch (_) {}
+  }
+  const prefSave = () => rpc("ar_pref_set", { p: PREF.me }).then(d => { if (d) PREF.me = d; }).catch(e => note(e.message));
+  // image d'une unité : la mienne si j'en ai mis une, sinon celle d'un autre joueur qui a personnalisé la carte (au hasard), sinon l'image de base
+  const xArt = (id, a) => { const L = !a.cu && id && PREF.arts[id]; if (!L || !L.length) return a; const x = PREF.pick[id] || (PREF.pick[id] = L[Math.floor(Math.random() * L.length)]); return Object.assign({}, a, { url: x.url, px: x.px, py: x.py }); };
+  const cssUrl = u => String(u).replace(/['"()\\\s]/g, c => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"));
+  const avOf = p => { if (!p) return { em: "❔" }; if (p.em) return p; if (p.bot || !(p.uid || p === (G && G.me))) return { em: p.av || "🤖" }; const uid = p === G.me ? API.uid : p.uid, pr = (p === G.me ? PREF.me : PREF.all[uid]) || {}; const a = pr.av && pr.av.url ? pr.av : API.avatar ? API.avatar(uid) : null; return a && a.url ? a : { em: p.av || "🙂" }; };
+  const avIn = a => a.url && a.url2 ? `<i class="spl"><u style="background-image:url('${cssUrl(a.url)}')"></u><u style="background-image:url('${cssUrl(a.url2)}')"></u></i>` : a.url ? `<i style="background-image:url('${cssUrl(a.url)}');background-position:${a.px == null ? 50 : +a.px}% ${a.py == null ? 30 : +a.py}%"></i>` : `<i class="em">${esc(a.em)}</i>`;
+  const avSpan = p => { const a = avOf(p); return a.url ? `<span class="ar-av img" style="background-image:url('${cssUrl(a.url)}');background-position:${a.px == null ? 50 : +a.px}% ${a.py == null ? 30 : +a.py}%"></span>` : `<span class="ar-av">${esc(a.em)}</span>`; };
+  const artOf = n => { const id = IDS[n] || IDS[(UN[n] || {}).n]; const a = xArt(id, (API && id && API.art(id)) || {}); const o = API && API.own && id ? API.own(id) : null; return { url: a.url || "", px: a.px == null ? 50 : a.px, py: a.py == null ? 25 : a.py, nm: a.nm || n, own: o ? (o.s ? "S" : o.r === "M" || o.r === "L" ? o.r : "") : "" }; };
+  const bg = n => { const a = artOf(n); return a.url ? `background-image:url('${cssUrl(a.url)}');background-position:${a.px}% ${a.py}%` : ""; };
   const stars = s => "★".repeat(s);
   const SMALL = () => typeof innerWidth !== "undefined" && innerWidth <= 900;
   const RECO = { col: [0], bag: [0, 1], ass: [3], tir: [3], mag: [3], sou: [2, 3], str: [2] };
@@ -976,12 +1043,12 @@
   const RECI = { col: ["wd40", "raclette", "cactus", "gourde"], bag: ["tournevis", "marteau", "poele", "doudou"], ass: ["opinel", "ciseaux", "lancepierre", "des"], tir: ["spinner", "ventilo", "lancepierre", "ventouse"], mag: ["calculatrice", "telecommande", "loupe", "allumette"], sou: ["telecommande", "banane", "enceinte", "thermos"], str: ["telecommande", "enceinte", "parapluie", "chargeur"] };
   const recoItems = n => { const d = UN[n], sp = d.s, L = RECI[d.cl].slice(); if (sp.pas === "goldkill") L.unshift("ticket"); if (sp.k === "summon" || sp.k === "transform") L.unshift("telecommande"); if (sp.stun && d.cl !== "mag") L.unshift("bouillotte"); if (d.c >= 4) L.splice(2, 0, "doudou"); return [...new Set(L)].slice(0, 3); };
   const TIPS = ["Garde 10, 20, 30… or : chaque dizaine rapporte +1 or par manche (5 max).", "Trois cartes identiques fusionnent en ★★. N'achète pas tout : vise des paires.", "Glisse une unité vers la boutique pour la vendre.", "Les Colosses devant, les Tireurs et les Mages au fond.", "Une série de défaites rapporte aussi de l'or : perdre tôt n'est pas grave.", "Le cadenas 🔒 garde ta boutique pour la manche suivante.", "Monte de niveau pour poser plus d'unités et voir des cartes plus rares.", "Touche une synergie à gauche pour voir ses paliers et ses unités.", "Deux unités identiques sur le plateau ne comptent qu'une fois pour les synergies."];
-  const tokenHTML = (n, star, cost, extra, its) => `<div class="ar-tok c${cost} s${star} ${extra || ""} ${(extra === "pp" || extra === "mine") && artOf(n).own ? "own" + artOf(n).own : ""}"><div class="ar-hex" style="${bg(n)}"></div><span class="ar-st">${stars(star)}</span>${(extra === "pp" || extra === "ps") && UN[n] ? `<span class="ar-pp ${POSI[UN[n].cl][2]}">${POSI[UN[n].cl][0]}</span>` : ""}${its && its.length ? `<span class="ar-its">${its.map(id => `<i class="${isComp(id) ? "comp" : ""}">${ITEM[id].ic}</i>`).join("")}</span>` : ""}</div>`;
+  const tokenHTML = (n, star, cost, extra, its) => `<div class="ar-tok c${cost} s${star} ${extra || ""} ${(extra === "pp" || extra === "mine") && artOf(n).own ? "own" + artOf(n).own : ""}"><div class="ar-hex" style="${bg(n)}"></div><span class="ar-st">${stars(star)}</span>${(extra === "pp" || extra === "ps") && UN[n] ? `<span class="ar-pp ${POSI[UN[n].cl][2]}">${POSI[UN[n].cl][0]}</span>` : ""}${its && its.length ? `<span class="ar-its">${its.map(id => `<i class="${isComp(id) ? "comp" : SP(id)}">${ITEM[id].ic}</i>`).join("")}</span>` : ""}</div>`;
   const hexPos = (R, C) => `left:${((C + (R & 1) * .5) / 7.5 * 100).toFixed(3)}%;top:${(R * .75 / 6.25 * 100).toFixed(3)}%`;
   function open(api) {
     API = api; if (root) root.remove();
     root = document.createElement("div"); root.id = "arena"; document.body.appendChild(root); document.body.classList.add("ar-open");
-    menu();
+    menu(); prefLoad();
   }
   function close() { if (root) root.classList.remove("spec"); if (MP.room && G && G.mp) mpLeave(); else mpStop(); dragEnd(); muStop(); clearTimeout(UI.cine); stopLoop(); clearInterval(UI.timer); if (root) root.remove(); root = null; document.body.classList.remove("ar-open"); G = null; }
   function menu() {
@@ -995,9 +1062,9 @@
         <label class="ar-opt">Événement <select id="ar-ev">${evOpts("")}</select></label>
         <button class="ar-b big go" data-act="start">Jouer en solo</button></div>
       <div class="ar-box"><h3>Multijoueur</h3><p>Jusqu'à 8 joueurs ; les places libres peuvent être tenues par des bots.</p><button class="ar-b big" data-act="multi">Jouer avec des amis</button></div>
-      <div class="ar-row"><button class="ar-b" data-act="board">🏆 Classement</button>${API.admin ? `<button class="ar-b" data-act="stats">📊 Équilibrage</button>` : ""}<button class="ar-b" data-act="help">Règles</button><button class="ar-b" data-act="quit">Quitter</button></div></div>`;
+      <div class="ar-row"><button class="ar-b" data-act="look">🎨 Apparence</button><button class="ar-b" data-act="board">🏆 Classement</button>${API.admin ? `<button class="ar-b" data-act="stats">📊 Équilibrage</button>` : ""}<button class="ar-b" data-act="help">Règles</button><button class="ar-b" data-act="quit">Quitter</button></div></div>`;
     root.onclick = e => { const d = e.target.closest("[data-diff]"); if (d) { root.querySelectorAll("[data-diff]").forEach(b => b.classList.toggle("on", b === d)); return; }
-      const a = e.target.closest("[data-act]"); if (!a) return; if (a.dataset.act === "quit") return close(); if (a.dataset.act === "help") return help(); if (a.dataset.act === "multi") return mpLobby(); if (a.dataset.act === "board") return boardScreen(); if (a.dataset.act === "stats") return statsScreen(); if (a.dataset.act === "resume") { const sv = loadSave(); if (sv && !sv.mp) { music("main"); restore(sv); startTimer(); } return; }
+      const a = e.target.closest("[data-act]"); if (!a) return; if (a.dataset.act === "quit") return close(); if (a.dataset.act === "help") return help(); if (a.dataset.act === "multi") return mpLobby(); if (a.dataset.act === "board") return boardScreen(); if (a.dataset.act === "look") return lookScreen(); if (a.dataset.act === "stats") return statsScreen(); if (a.dataset.act === "resume") { const sv = loadSave(); if (sv && !sv.mp) { music("main"); restore(sv); startTimer(); } return; }
       if (a.dataset.act === "start") { music("main"); newGame((root.querySelector("[data-diff].on") || {}).dataset.diff || "normal", 0, { event: pickEvent(root.querySelector("#ar-ev").value), duo: root.querySelector("#ar-mode").value === "duo", set: pickSet(root.querySelector("#ar-set").value) }); build(); note("Cartes : " + SETN[G.set] + (G.event ? "" : " · pas d'événement")); { let seen = 1; try { seen = localStorage.getItem("wc-arena-tuto"); } catch (_) {} if (!seen && !G.event) tuto(); } if (G.event) evBanner(); } };
   }
   function help() {
@@ -1011,7 +1078,10 @@
       <p><b>Objets :</b> les monstres et les boss donnent des composants. Deux composants sur la même unité fusionnent. Le bouton « 📖 Objets » montre toutes les fusions ; l'aimant 🧲 récupère les objets d'une unité.</p>
       <p><b>Boss :</b> la dernière manche de chaque acte (💀) est un boss : un facile, deux moyens puis un boss final, différents à chaque partie. Sa fiche s'affiche pendant la préparation.</p>
       <p><b>Améliorations :</b> aux manches 2-1, 3-2 et 4-2, tu choisis un bonus parmi trois, valable jusqu'à la fin de la partie.</p>
-      <p><b>Butin :</b> après les monstres et les boss, tu choisis un objet parmi trois.</p>
+      <p><b>Enclumes ⚒️ :</b> après les monstres et les boss, tu choisis un objet parmi quatre. Un boss battu ajoute une enclume spéciale : emblèmes (acte 2), artefacts (acte 3), objets radieux (ensuite).</p>
+      <p><b>Carrousel 🎠 :</b> à la 4e manche de chaque acte, chacun prend une unité avec l'objet qu'elle porte. Les joueurs qui ont le moins de PV se servent en premier.</p>
+      <p><b>Prochain adversaire :</b> il est affiché en haut à gauche pendant la préparation ; touche-le pour observer son équipe.</p>
+      <p><b>Émotes :</b> touche ton avatar au bord du plateau. Avatar, plateau et effet de victoire se règlent dans « 🎨 Apparence » depuis le menu.</p>
       <p><b>Fragments :</b> une partie d'au moins 10 manches rapporte des fragments. La victoire vaut 250 contre des bots faciles, 500 normaux, 750 difficiles, et 1000 s'il y a d'autres joueurs en face ; les autres places en touchent une part (68 %, 48 %, 36 %… ; en duo 60 %, 32 %, 16 %).</p>
       <p><b>Duo :</b> deux joueurs partagent les mêmes PV. Chacun mène son combat ; si tu gagnes le tien, tes survivants partent en renfort chez ton coéquipier. Tu peux aussi lui donner une unité par manche (bouton 🎁 sur sa fiche).</p>
       <p><b>Mort subite :</b> après 30 s de combat, les dégâts augmentent et les soins diminuent jusqu'à ce qu'un camp tombe.</p>
@@ -1024,21 +1094,34 @@
   function build() { build0(); startTimer(); }
   function build0() {
     root.innerHTML = `<div class="ar-top"><span class="ar-me" id="ar-me"></span><div class="ar-stage"><div class="ar-stin"><span class="ar-round" id="ar-round"></span><span class="ar-timer" id="ar-timer"></span></div><i class="ar-tbar"><u id="ar-tbar"></u></i></div>
-        <span class="ar-tools"><button class="ar-b mini" data-act="vol">🔊</button><button class="ar-b mini" data-act="speed" id="ar-speed">×1</button><button class="ar-b mini" data-act="help">?</button><button class="ar-b mini" data-act="quit">✕</button></span></div>
+        <span class="ar-tools"><button class="ar-b mini" data-act="vol">🔊</button><button class="ar-b mini ar-rcb" data-act="recap" title="Récapitulatif du dernier combat">📊</button><button class="ar-b mini" data-act="speed" id="ar-speed">×1</button><button class="ar-b mini" data-act="help">?</button><button class="ar-b mini" data-act="quit">✕</button></span></div>
       <div class="ar-mid"><div class="ar-left"><h4 class="ar-h">Synergies</h4><div class="ar-traits" id="ar-traits"></div><div class="ar-info" id="ar-info"></div></div>
-        <div class="ar-center"><div class="ar-boardw"><div class="ar-board" id="ar-board"><div class="ar-plate"><i></i><i></i><i></i><i></i></div><div class="ar-cells" id="ar-cells"></div><div class="ar-live" id="ar-live"></div><div class="ar-banner" id="ar-banner" hidden></div></div></div>
+        <div class="ar-center"><div class="ar-boardw"><div class="ar-board" id="ar-board"><div class="ar-plate"><i></i><i></i><i></i><i></i></div><div class="ar-cells" id="ar-cells"></div><div class="ar-live" id="ar-live"></div><div class="ar-banner" id="ar-banner" hidden></div><button class="ar-ava me" id="ar-avme" data-act="emo" title="Envoyer une émote"></button><div class="ar-ava foe" id="ar-avfoe" hidden></div><div class="ar-emo" id="ar-emo" hidden>${EMOS.map(e => `<button data-emo="${e}">${e}</button>`).join("")}</div></div></div>
           <div class="ar-items" id="ar-items"></div><div class="ar-bench" id="ar-bench"></div></div>
-        <div class="ar-right"><h4 class="ar-h">Joueurs</h4><div class="ar-players" id="ar-players"></div><h4 class="ar-h ar-hd">Dégâts du dernier combat</h4><div class="ar-dmg" id="ar-dmg"><span class="ar-hint">Le détail de tes unités s'affiche ici pendant les combats.</span></div></div></div>
+        <div class="ar-right"><h4 class="ar-h">Joueurs</h4><div class="ar-players" id="ar-players"></div><h4 class="ar-h ar-hd">Dernier combat</h4><div class="ar-dtabs" id="ar-dtabs"></div><div class="ar-dmg" id="ar-dmg"><span class="ar-hint">Le détail de tes unités s'affiche ici pendant les combats.</span></div></div></div>
       <div class="ar-vol" id="ar-vol" hidden><label>🎵 Musique <input type="range" min="0" max="100" step="1" value="${MU.vol}" data-vol="mu"><span>${MU.vol}</span></label><label>🔊 Bruitages <input type="range" min="0" max="100" step="1" value="${SF.vol}" data-vol="sf"><span>${SF.vol}</span></label></div>
       <div class="ar-shopbar" id="ar-shopbar"><div class="ar-eco" id="ar-eco"></div><div class="ar-shop" id="ar-shop"></div><div class="ar-side" id="ar-side"></div><div class="ar-sellz" id="ar-sellz">🪙 Lâche ici pour vendre</div></div>`;
-    root.onclick = onClick; root.onpointerdown = dragDown;
+    root.onclick = onClick; root.onpointerdown = dragDown; root.dataset.bd = PREF.me.board || "";
     $("#ar-vol").oninput = e => { const t = e.target; if (t.dataset.vol === "mu") muVol(+t.value); else { sfVol(+t.value); sfx("buy"); } t.nextElementSibling.textContent = t.value; };
     drawAll();
   }
-  function drawAll() { drawTop(); drawTraits(); drawBoard(); drawBench(); drawItems(); drawShop(); drawPlayers(); drawInfo(); }
+  function drawAll() { drawTop(); drawTraits(); drawBoard(); drawBench(); drawItems(); drawShop(); drawPlayers(); drawInfo(); drawAva(); drawDmg(); }
+  // avatars au bord du plateau : le mien en bas, celui de l'adversaire en haut pendant le combat
+  function drawAva() {
+    const me = root && $("#ar-avme"), fo = root && $("#ar-avfoe"); if (!me || !G) return; const keep = el => el.querySelector(".ar-bub"), set = (el, a) => { const b = keep(el); el.innerHTML = avIn(a); if (b) el.appendChild(b); };
+    set(me, avOf(G.me)); const f = G.phase === "fight" && !G.spec ? UI.fight : null;
+    if (!f) { fo.hidden = true; return; } const q = f.a === G.me ? (f.b || f.ghost) : f.a; fo.hidden = false; fo.classList.toggle("ghost", !!(f.ghost && f.a === G.me)); set(fo, q ? avOf(q) : { em: G.info.boss ? "💀" : "🐾" });
+  }
+  function bubble(el, e) { if (!el) return; const o = el.querySelector(".ar-bub"); if (o) o.remove(); const b = document.createElement("span"); b.className = "ar-bub"; b.textContent = e; el.appendChild(b); setTimeout(() => b.remove(), 2600); }
+  // émote d'un joueur : sur son avatar s'il est mon adversaire, et toujours sur sa ligne dans la liste
+  function emoteOf(p, e) { if (!root || !G || !p || !EMOS.includes(e)) return; const f = UI.fight, q = f && G.phase === "fight" ? (f.a === G.me ? (f.b || f.ghost) : f.a) : null;
+    if (p === G.me) bubble($("#ar-avme"), e); else if (q === p) bubble($("#ar-avfoe"), e); const row = root.querySelector(`.ar-pl[data-pid="${p.id}"]`); if (row) bubble(row, e); if (p !== G.me) sfx("pick"); }
+  function sendEmote(e) { $("#ar-emo").hidden = true; if (!EMOS.includes(e)) return; if (UI.emoT && Date.now() - UI.emoT < 2500) return; UI.emoT = Date.now(); emoteOf(G.me, e); if (G.mp && MP.room) rpc("room_say", { p_room: MP.room, p_body: "§e" + e }).catch(() => {}); }
+  // effet de victoire : une pluie d'émojis sur le plateau (celui du vainqueur)
+  function winFx(k) { const L = VFXP[k], b = root && $("#ar-board"); if (!L || !b) return; const box = document.createElement("div"); box.className = "ar-vfx " + k; let h = ""; for (let i = 0; i < 28; i++) h += `<i style="left:${(Math.random() * 96).toFixed(1)}%;--d:${(Math.random() * .9).toFixed(2)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px;--s:${(.7 + Math.random() * .9).toFixed(2)}">${L[i % L.length]}</i>`; box.innerHTML = h; b.appendChild(box); setTimeout(() => box.remove(), 2600); }
   function drawTop() { const i = G.info, base = i.st === 1 ? 0 : 3 + (i.st - 2) * 7, n = i.st === 1 ? 3 : 7; let h = `<b class="ar-stg">${i.st}-${i.k}</b>`;
     for (let k = 0; k < n; k++) { const ri = base + k, inf = roundInfo(ri), d = G.hist[ri]; h += `<i class="ar-ri ${d === 1 ? "w" : d === 0 ? "l" : ""} ${ri === G.ri ? "cur" : ""}">${inf.boss ? "💀" : inf.pve >= 0 ? "🐾" : "⚔️"}</i>`; }
-    $("#ar-round").innerHTML = h; $("#ar-me").innerHTML = `<span class="ar-av">${G.me.av}</span><span>❤️ <b>${Math.max(0, G.me.hp)}</b></span>${G.event ? `<button class="ar-evc" data-act="event">${EVENTS[G.event][0]} ${EVENTS[G.event][1]}</button>` : ""}${(G.me.aug || []).length ? `<button class="ar-evc aug" data-act="augs">${G.me.aug.map(k => AUG[k][0]).join("")}</button>` : ""}`; }
+    $("#ar-round").innerHTML = h; const nx = G.phase === "plan" ? nextFoe() : null; $("#ar-me").innerHTML = `${avSpan(G.me)}<span>❤️ <b>${Math.max(0, G.me.hp)}</b></span>${nx ? `<button class="ar-evc nx" data-act="nextfoe" title="Ton prochain adversaire">${nx.fog ? "⚔️ ???" : nx.pve ? (nx.boss ? "💀 " + esc(artOf(nx.boss).nm) : "🐾 Monstres") : "⚔️ " + (nx.ghost ? "👻 " : "") + esc(nx.p.name)}</button>` : ""}${G.event ? `<button class="ar-evc" data-act="event">${EVENTS[G.event][0]} ${EVENTS[G.event][1]}</button>` : ""}${(G.me.aug || []).length ? `<button class="ar-evc aug" data-act="augs">${G.me.aug.map(k => AUG[k][0]).join("")}</button>` : ""}`; }
   function drawTraits() {
     const cnt = traitsOf(G.me.board, G.me.aug), keys = Object.keys(cnt).sort((a, b) => (tier(b, cnt[b]) - tier(a, cnt[a])) || cnt[b] - cnt[a]);
     $("#ar-traits").innerHTML = keys.map(k => { const ti = tier(k, cnt[k]), T = TRof(k);
@@ -1053,7 +1136,7 @@
     const b = $("#ar-board"); b.classList.toggle("fight", G.phase === "fight");
   }
   function drawBench() { $("#ar-bench").innerHTML = G.me.bench.map((x, i) => `<div class="ar-slot ${x && UI.sel === x ? "sel" : ""}" data-bench="${i}">${x ? tokenHTML(x.n, x.star, UN[x.n].c, "pp", x.it) : ""}</div>`).join("") + `<span class="ar-cap">${G.me.board.length}/${cap(G.me)}</span>`; }
-  function drawItems() { const p = G.me; $("#ar-items").innerHTML = `<button class="ar-it mag ${UI.selItem === "magnet" ? "sel" : ""}" data-item="magnet" title="Aimant">🧲</button>` + p.items.map((id, i) => `<button class="ar-it ${isComp(id) ? "comp" : "full"} ${UI.selItem === i ? "sel" : ""}" data-item="${i}">${ITEM[id].ic}</button>`).join("") + (p.items.length ? (p.items.filter(isComp).length >= 2 ? `<span class="ar-hint">Glisse un composant sur un autre pour les fusionner.</span>` : "") : `<span class="ar-hint">Tes objets arrivent ici : bats les monstres et les boss.</span>`) + `<button class="ar-b ar-guide" data-act="guide">📖 Objets</button>`; }
+  function drawItems() { const p = G.me; $("#ar-items").innerHTML = `<button class="ar-it mag ${UI.selItem === "magnet" ? "sel" : ""}" data-item="magnet" title="Aimant">🧲</button>` + p.items.map((id, i) => `<button class="ar-it ${isComp(id) ? "comp" : SP(id) || "full"} ${UI.selItem === i ? "sel" : ""}" data-item="${i}">${ITEM[id].ic}</button>`).join("") + (p.items.length ? (p.items.filter(isComp).length >= 2 ? `<span class="ar-hint">Glisse un composant sur un autre pour les fusionner.</span>` : "") : `<span class="ar-hint">Tes objets arrivent ici : bats les monstres et les boss.</span>`) + `<button class="ar-b ar-guide" data-act="guide">📖 Objets</button>`; }
   const mateOf = p => G.duo ? G.players.find(q => q.team === p.team && q !== p) : null;
   // duo : donne une unité (avec ses objets) à son coéquipier, une fois par manche
   function gift(x) {
@@ -1075,13 +1158,23 @@
     const p = G.me; UI.selItem = null; UI.info = null;
     if (G.phase !== "plan" && p.board.includes(x)) { sfx("err"); note("Pas pendant le combat : cette unité est sur le plateau."); return drawAll(); }
     if (sel === "magnet") { if (!(x.it || []).length) { sfx("err"); note("Cette unité ne porte aucun objet."); } else { takeItems(p, x); sfx("sell"); note("🧲 Objets récupérés."); } return drawAll(); }
-    const id = p.items[sel]; if (!id) return drawAll(); const r = equip(x, id);
-    if (!r) { sfx("err"); note("3 objets maximum par unité."); } else { p.items.splice(sel, 1); if (r !== id) { sfx("star"); note(`✨ ${ITEM[r].ic} ${ITEM[r].n} : ${ITEM[r].t}`); } else sfx("place"); }
+    const id = p.items[sel]; if (!id) return drawAll();
+    if (SP(id) === "tool") { if (!(x.it || []).length) { sfx("err"); note("Cette unité ne porte aucun objet."); return drawAll(); } p.items.splice(sel, 1);
+      if (id === "reforge") { const d = UN[x.n]; x.it = x.it.map(k => { let r = reroll1(k, G.rng), n = 0; while (SP(r) === "emb" && [...d.o, d.cl].includes(ITEM[r].tr) && n++ < 12) r = reroll1(k, G.rng); return r; }); note("🔨 Objets reforgés : " + x.it.map(k => ITEM[k].ic + " " + ITEM[k].n).join(", ")); }
+      else { const L = x.it.reduce((a, k) => a.concat(split1(k)), []); x.it = []; p.items.push(...L); note("✂️ Objets séparés et rendus à ta réserve."); }
+      sfx("star"); return drawAll(); }
+    const r = equip(x, id);
+    if (!r) { sfx("err"); note(equip.err); } else { p.items.splice(sel, 1); if (r !== id) { sfx("star"); note(`✨ ${ITEM[r].ic} ${ITEM[r].n} : ${ITEM[r].t}`); } else sfx("place"); }
     drawAll();
   }
+  // outil utilisé directement sur un objet de la réserve
+  function toolInv(ti, k) { const p = G.me, tool = p.items[ti], id = p.items[k]; UI.selItem = null; UI.info = null; if (!id || SP(id) === "tool") return drawAll();
+    if (tool === "separe" && !ITEM[id].mk) { sfx("err"); note("Seuls les objets fabriqués se séparent."); return drawAll(); }
+    const out = tool === "reforge" ? [reroll1(id, G.rng)] : split1(id); p.items = p.items.filter((_, i) => i !== ti && i !== k).concat(out); sfx("star"); note((tool === "reforge" ? "🔨 " : "✂️ ") + out.map(x => ITEM[x].ic + " " + ITEM[x].n).join(" + ")); UI.info = { item: out[0] }; drawAll(); }
   const stTxt = st => Object.keys(st).map(k => ({ ad: v => `+${Math.round(v * 100)} % dégâts d'attaque`, as: v => `+${Math.round(v * 100)} % vitesse d'attaque`, sp: v => `+${Math.round(v * 100)} % puissance des sorts`, mana: v => `+${v} mana au départ`, ar: v => `+${v} armure`, mr: v => `+${v} résistance magique`, hp: v => `+${v} PV`, crit: v => `+${Math.round(v * 100)} % critique` })[k](st[k])).join(" · ");
   function itemHTML(id) { const I = ITEM[id];
     if (id === "magnet") return `<div class="ar-ibig">🧲</div><div class="ar-itx"><h3>Aimant</h3><p>Réutilisable à volonté : glisse-le (ou touche-le puis touche une unité) pour récupérer tous ses objets.</p><p class="ar-ipl">💡 Les objets fusionnés ne se séparent pas. Vendre une unité rend aussi ses objets.</p></div>`;
+    if (SP(id)) return `<div class="ar-ibig ${I.sp}">${I.ic}</div><div class="ar-itx"><h3>${I.n} <small>${SPN[I.sp]}</small></h3>${stTxt(I.st) ? `<p class="ar-ist">${stTxt(I.st)}</p>` : ""}<p><b>Effet :</b> ${I.t}</p><p class="ar-ipl">💡 <b>Conseil :</b> ${I.tip}</p></div>`;
     if (isComp(id)) return `<div class="ar-ibig">${I.ic}</div><div class="ar-itx"><h3>${I.n} <small>composant</small></h3><p class="ar-ist">${stTxt(I.st)}</p><p>Deux composants fusionnent, sur une unité ou directement dans ta réserve (glisse l'un sur l'autre) :</p><div class="ar-rec">${CK.map(k => { const f = ITEM[FUS[[id, k].sort().join("+")]]; return `<p><span>${I.ic}+${COMP[k].ic}</span> <b>${f.ic} ${f.n}</b> : ${f.t}</p>`; }).join("")}</div></div>`;
     return `<div class="ar-ibig">${I.ic}</div><div class="ar-itx"><h3>${I.n} <small>${COMP[I.mk[0]].ic} + ${COMP[I.mk[1]].ic}</small></h3><p class="ar-ist">${stTxt(I.st)}</p><p><b>Effet :</b> ${I.t}</p><p class="ar-ipl">💡 <b>Conseil :</b> ${I.tip}</p></div>`; }
   function guide() {
@@ -1091,6 +1184,9 @@
       <h3>Tableau des fusions</h3><div class="ar-gtab"><i></i>${CK.map(k => `<i title="${COMP[k].n}">${COMP[k].ic}</i>`).join("")}${CK.map(a => `<i title="${COMP[a].n}">${COMP[a].ic}</i>` + CK.map(b => { const f = ITEM[FUS[[a, b].sort().join("+")]]; return `<button data-gi="${f.id}" title="${esc(f.n)}">${f.ic}</button>`; }).join("")).join("")}</div>
       <div class="ar-gone" id="ar-gone"><span class="ar-hint">Touche une case du tableau pour voir l'objet.</span></div>
       <h3>Les 36 objets</h3>${Object.values(ITEM).filter(I => I.mk).map(I => `<p class="ar-gl"><span>${COMP[I.mk[0]].ic}+${COMP[I.mk[1]].ic}</span> <b>${I.ic} ${I.n}</b> : ${I.t} <em>${I.tip}</em></p>`).join("")}
+      <h3>Enclumes, carrousel et objets spéciaux</h3><p>Chaque butin est une <b>enclume ⚒️</b> : un objet au choix parmi quatre. Après un boss battu, une enclume spéciale s'ajoute : <b>emblèmes</b> à l'acte 2, <b>artefacts</b> à l'acte 3, <b>objets radieux</b> ensuite. Boss perdu : une enclume de secours avec des outils. Au milieu de chaque acte, le <b>carrousel 🎠</b> propose des unités qui portent un objet : les joueurs qui ont le moins de PV se servent en premier.</p>
+      <p class="ar-gl"><b>Emblème</b> : le porteur gagne une synergie en plus. <b>Radieux</b> : un objet fabriqué aux statistiques doublées. <b>Outils</b> : 🔨 le Reforgeur change un objet en un autre du même type, ✂️ le Séparateur rend les deux composants d'un objet fabriqué.</p>
+      ${ARTK.map(k => `<p class="ar-gl"><b>${ITEM[k].ic} ${ITEM[k].n}</b> <span>artefact</span> : ${stTxt(ITEM[k].st)}. ${ITEM[k].t}</p>`).join("")}
       <button class="ar-b" data-x>Fermer</button></div>`;
     root.appendChild(m); m.onclick = e => { const g = e.target.closest("[data-gi]"); if (g) { m.querySelector("#ar-gone").innerHTML = `<div class="ar-info open">${itemHTML(g.dataset.gi)}</div>`; return; } if (e.target === m || e.target.closest("[data-x]")) m.remove(); };
   }
@@ -1116,11 +1212,15 @@
     $("#ar-shop").innerHTML = p.shop.map((n, i) => { if (!n) return `<div class="ar-card empty"></div>`; const d = UN[n], a = artOf(n), have = owned(p).filter(x => x.n === n && x.star === 1).length;
       return `<button class="ar-card c${d.c} ${have >= 2 ? "up" : have ? "pair" : ""}" data-buy="${i}" ${off || p.gold < d.c ? "disabled" : ""} style="${bg(n)}"><span class="ar-cost">${d.c} 🪙</span><span class="ar-tags">${[...d.o, d.cl].map(k => `<i>${TICO(k)}<u> ${TNAME(k)}</u></i>`).join("")}</span><span class="ar-nm">${esc(a.nm)}</span><span class="ar-pos ${POSI[d.cl][2]}">${POSI[d.cl][0]} ${POSI[d.cl][1].split(" ·")[0]}</span><span class="ar-i" data-info="${esc(n)}">i</span>${have >= 2 ? `<span class="ar-up">★★ !</span>` : ""}</button>`; }).join("");
   }
-  function drawPlayers() { $("#ar-players").innerHTML = G.players.slice().sort((a, b) => b.alive - a.alive || b.hp - a.hp || a.team - b.team || a.id - b.id).map(p => { const L = p.board.slice().sort((a, b) => UN[b.n].c * b.star - UN[a.n].c * a.star).slice(0, 9);
+  function drawPlayers() { const NX = G.phase === "plan" ? nextFoe() : null; $("#ar-players").innerHTML = G.players.slice().sort((a, b) => b.alive - a.alive || b.hp - a.hp || a.team - b.team || a.id - b.id).map(p => { const L = p.board.slice().sort((a, b) => UN[b.n].c * b.star - UN[a.n].c * a.star).slice(0, 9);
     const f = G.phase === "fight" && G.fights && G.fights.find(x => x.a === p || x.b === p), vs = f ? (f.a === p ? (f.b ? f.b.name : f.ghost ? "fantôme" : G.info.boss ? "boss" : "monstres") : f.a.name) : "";
-    return `<div class="ar-pl ${p.alive ? "" : "dead"} ${p === G.me ? "me" : ""} ${f ? "can" : ""} ${f && !f.done ? "infight" : ""} ${f && f === UI.view ? "view" : ""} ${!f && p.alive && p !== G.me ? "can" : ""}" ${f ? `data-pl="${p.id}"` : p.alive && p !== G.me ? `data-scout="${p.id}"` : ""}><div class="ar-plh"><span class="ar-av">${p.av}</span><b>${G.duo ? `<span class="ar-tm t${p.team}">${p.team + 1}</span>` : ""}${esc(p.name)}${G.duo && p !== G.me && p.team === G.me.team ? " 🤝" : ""}</b><span>${p.alive ? "❤️ " + Math.max(0, p.hp) : "💀 " + p.place + "e"}</span></div>${p.alive ? `<div class="ar-pls"><small>${p.diff ? ({ facile: "🟢", normal: "🟡", difficile: "🔴" })[p.diff] + " " : ""}Niv. ${p.lvl}${Math.abs(p.streak) >= 2 ? (p.streak > 0 ? " · 🔥 " + p.streak : " · 🧊 " + -p.streak) : ""}${f ? ` · <span class="ar-plv ${f.done ? "done" : ""}">${f.done ? "✔️ fini" : "⚔️ en combat"} · ${esc(vs)}${f === UI.view ? " 👁" : ""}</span>` : ""}</small><span class="ar-plm">${(EVT === "brouillard" && p !== G.me ? [] : L).map(x => `<i class="c${UN[x.n].c} s${x.star}" style="${bg(x.n)}"></i>`).join("")}</span></div>` : ""}<i class="ar-plb" style="width:${Math.max(0, p.hp)}%"></i></div>`; }).join(""); }
-  function drawDmg() { const S = UI.sim, box = root && $("#ar-dmg"); if (!S || !box) return; const L = S.units.filter(u => u.side === (UI.flip ? 1 : 0) && !u.sum && !u.mon).sort((a, b) => b.dealt - a.dealt), mx = Math.max(1, ...L.map(u => u.dealt));
-    box.innerHTML = L.map(u => `<div class="ar-dr"><i class="ar-dp c${u.cost}" style="${bg(u.n)}"></i><div><span>${esc(artOf(u.n).nm)}</span><b>${Math.round(u.dealt)}</b><em><u style="width:${u.dealt / mx * 100}%"></u></em></div></div>`).join(""); }
+    return `<div data-pid="${p.id}" class="ar-pl ${p.alive ? "" : "dead"} ${NX && NX.p === p ? "nxt" : ""} ${p === G.me ? "me" : ""} ${f ? "can" : ""} ${f && !f.done ? "infight" : ""} ${f && f === UI.view ? "view" : ""} ${!f && p.alive && p !== G.me ? "can" : ""}" ${f ? `data-pl="${p.id}"` : p.alive && p !== G.me ? `data-scout="${p.id}"` : ""}><div class="ar-plh">${avSpan(p)}<b>${NX && NX.p === p ? `<span class="ar-nxt" title="Ton prochain adversaire">⚔️</span>` : ""}${G.duo ? `<span class="ar-tm t${p.team}">${p.team + 1}</span>` : ""}${esc(p.name)}${G.duo && p !== G.me && p.team === G.me.team ? " 🤝" : ""}</b><span>${p.alive ? "❤️ " + Math.max(0, p.hp) : "💀 " + p.place + "e"}</span></div>${p.alive ? `<div class="ar-pls"><small>${p.diff ? ({ facile: "🟢", normal: "🟡", difficile: "🔴" })[p.diff] + " " : ""}Niv. ${p.lvl}${Math.abs(p.streak) >= 2 ? (p.streak > 0 ? " · 🔥 " + p.streak : " · 🧊 " + -p.streak) : ""}${f ? ` · <span class="ar-plv ${f.done ? "done" : ""}">${f.done ? "✔️ fini" : "⚔️ en combat"} · ${esc(vs)}${f === UI.view ? " 👁" : ""}</span>` : ""}</small><span class="ar-plm">${(EVT === "brouillard" && p !== G.me ? [] : L).map(x => `<i class="c${UN[x.n].c} s${x.star}" style="${bg(x.n)}"></i>`).join("")}</span></div>` : ""}<i class="ar-plb" style="width:${Math.max(0, p.hp)}%"></i></div>`; }).join(""); }
+  // récapitulatif du combat : dégâts infligés, encaissés ou soins, pour mon équipe ou celle d'en face ; il reste affiché après le combat
+  function dmgHTML(S, flip, tab, foe) { const key = { d: "dealt", t: "taken", h: "healed" }[tab] || "dealt", side = (flip ? 1 : 0) ^ (foe ? 1 : 0), L = S.units.filter(u => u.side === side && !u.sum).sort((a, b) => b[key] - a[key]), mx = Math.max(1, ...L.map(u => u[key])), tot = L.reduce((a, u) => a + u[key], 0);
+    return `<div class="ar-dtot">${{ d: "⚔️ Dégâts infligés", t: "🛡️ Dégâts encaissés", h: "💚 Soins" }[tab] || ""} : <b>${fmt(tot)}</b></div>` + L.map(u => { const n = u.mon ? u.art : u.n; return `<div class="ar-dr ${u.alive ? "" : "ko"}"><i class="ar-dp c${u.cost}" style="${bg(n)}"></i><div><span>${esc(artOf(n).nm)}${u.mon ? "" : ` <small>${stars(u.star)}</small>`}${(u.items || []).length ? ` <small>${u.items.map(id => ITEM[id].ic).join("")}</small>` : ""}</span><b>${fmt(u[key])}</b><em class="${tab}"><u style="width:${u[key] / mx * 100}%"></u></em></div></div>`; }).join(""); }
+  const dmgTabs = () => `${[["d", "⚔️"], ["t", "🛡️"], ["h", "💚"]].map(([k, l]) => `<button class="${(UI.dmgTab || "d") === k ? "on" : ""}" data-act="dmg:${k}">${l}</button>`).join("")}<button class="ar-dsd ${UI.dmgFoe ? "on" : ""}" data-act="dmg:x">${UI.dmgFoe ? "Adversaire" : "Mon équipe"}</button>`;
+  function drawDmg() { const S = UI.sim || UI.lastSim, box = root && $("#ar-dmg"); if (!box) return; const tb = $("#ar-dtabs"); if (tb) tb.innerHTML = S ? dmgTabs() : ""; if (!S) return; box.innerHTML = dmgHTML(S, UI.sim ? UI.flip : UI.lastFlip, UI.dmgTab || "d", UI.dmgFoe); const m = root.querySelector("#ar-recap"); if (m) { m.querySelector(".ar-dtabs").innerHTML = dmgTabs(); m.querySelector(".ar-dmg").innerHTML = box.innerHTML; } }
+  function recap() { const S = UI.sim || UI.lastSim; if (!S) return note("Le récapitulatif s'affiche dès ton premier combat."); const m = document.createElement("div"); m.className = "ar-modal"; m.id = "ar-recap"; m.innerHTML = `<div class="ar-sheet"><h2>📊 ${UI.sim ? "Combat en cours" : "Dernier combat"}</h2><div class="ar-dtabs"></div><div class="ar-dmg"></div><button class="ar-b" data-x>Fermer</button></div>`; root.appendChild(m); m.addEventListener("click", e => { if (e.target === m || e.target.closest("[data-x]")) m.remove(); }); drawDmg(); }
   function statLine(n, star) { const d = UN[n], b = CB[d.cl], st = STAR[star - 1]; return `PV <b>${Math.round(HPB[d.c - 1] * b.hp * st)}</b> · Dégâts <b>${Math.round(ADB[d.c - 1] * b.ad * st)}</b> · Vitesse <b>${b.as}</b> · Portée <b>${b.rg === 1 ? "mêlée" : b.rg + " cases"}</b> · Armure <b>${b.ar}</b> · Mana <b>${d.s.m || b.m}</b>`; }
   function drawInfo() {
     const box = $("#ar-info"), x = UI.info; box.classList.toggle("open", !!x); box.classList.remove("mini");
@@ -1152,14 +1252,19 @@
     UI.sel = null; UI.info = null; drawAll();
   }
   /* ---------- choix en attente : butin ou amélioration ---------- */
+  const ANV = { comp: ["⚒️ Enclume de composants", "Un composant au choix."], obj: ["⚒️ Enclume d'objets", "Un objet complet au choix."], emb: ["🏵️ Enclume d'emblèmes", "Le porteur d'un emblème gagne la synergie en plus."], art: ["🏺 Enclume d'artefacts", "Des objets uniques, impossibles à fabriquer."], rad: ["🌟 Enclume radieuse", "Des objets fabriqués aux statistiques doublées."], outil: ["🧰 Enclume de secours", "Le boss a gagné : voici de quoi te refaire."] };
   function showChoice() {
     if (!root || !G || G.phase === "over") return; const old = root.querySelector(".ar-choice"); if (old) old.remove(); const c = G.me.choices[0]; if (!c) return;
-    const m = document.createElement("div"); m.className = "ar-modal ar-choice";
-    m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>${c.t === "aug" ? "⭐ Choisis une amélioration" : "🎁 Choisis ton butin"}</h2><p class="ar-hint">${c.t === "aug" ? "Elle reste active jusqu'à la fin de la partie." : "Un objet au choix parmi trois."}${G.me.choices.length > 1 ? ` (encore ${G.me.choices.length - 1} choix ensuite)` : ""}</p>
-      <div class="ar-chrow">${c.opts.map((id, i) => { const A = c.t === "aug" ? AUG[id] : null, I = A ? null : ITEM[id]; return `<button class="ar-chopt ${c.t}" data-pick="${i}"><i>${A ? A[0] : I.ic}</i><b>${A ? A[1] : I.n}</b><span>${A ? A[2] : isComp(id) ? I.d : I.t}</span>${I && !isComp(id) ? `<small>${stTxt(I.st)}</small><em>💡 ${I.tip}</em>` : I ? `<small>composant · se fusionne avec un autre</small>` : ""}</button>`; }).join("")}</div></div>`;
+    const m = document.createElement("div"), more = G.me.choices.length > 1 ? ` (encore ${G.me.choices.length - 1} choix ensuite)` : ""; m.className = "ar-modal ar-choice";
+    const itemOpt = (id, i) => { const I = ITEM[id]; return `<button class="ar-chopt loot ${SP(id)}" data-pick="${i}"><i>${I.ic}</i><b>${I.n}</b><span>${isComp(id) ? I.d : I.t}</span>${isComp(id) ? `<small>composant · se fusionne avec un autre</small>` : `${stTxt(I.st) ? `<small>${stTxt(I.st)}</small>` : ""}<em>💡 ${I.tip}</em>`}</button>`; };
+    if (c.t === "car") { const free = c.opts.filter(o => o.by == null).length, full = G.me.bench.indexOf(null) < 0;
+      m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>🎠 Carrousel</h2><p class="ar-hint">Une unité et l'objet qu'elle porte. Les joueurs qui ont le moins de PV se servent en premier : il t'en reste ${free}.${full ? " Ton banc est plein : l'unité sera revendue." : ""}${more}</p>
+        <div class="ar-chrow car">${c.opts.map((o, i) => { const d = UN[o.n], I = ITEM[o.it]; return `<button class="ar-chopt car c${d.c} ${o.by != null ? "gone" : ""}" ${o.by != null ? "disabled" : `data-pick="${i}"`}><span class="ar-carp" style="${bg(o.n)}"><u>${I.ic}</u></span><b>${esc(artOf(o.n).nm)} <small>${d.c}🪙</small></b><span>${[...d.o, d.cl].map(k => TICO(k) + " " + TNAME(k)).join(" · ")}</span><small>${I.ic} ${I.n}${SP(o.it) ? " · " + SPN[SP(o.it)] : isComp(o.it) ? " · composant" : ""}</small>${o.by != null ? `<em class="ar-gone">${o.by ? "pris par " + esc(o.by) : "déjà pris"}</em>` : ""}</button>`; }).join("")}</div></div>`; }
+    else if (c.t === "aug") m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>⭐ Choisis une amélioration</h2><p class="ar-hint">Elle reste active jusqu'à la fin de la partie.${more}</p><div class="ar-chrow">${c.opts.map((id, i) => `<button class="ar-chopt aug" data-pick="${i}"><i>${AUG[id][0]}</i><b>${AUG[id][1]}</b><span>${AUG[id][2]}</span></button>`).join("")}</div></div>`;
+    else { const A = ANV[c.kind] || ["🎁 Choisis ton butin", "Un objet au choix."]; m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>${A[0]}</h2><p class="ar-hint">${A[1]}${more}</p><div class="ar-chrow n${c.opts.length}">${c.opts.map(itemOpt).join("")}</div></div>`; }
     root.appendChild(m); m.onclick = e => { const b = e.target.closest("[data-pick]"); if (!b) return; const r = choose(G.me, +b.dataset.pick); sfx(r && r.t === "aug" ? "lvl" : "buy"); m.remove(); drawAll(); saveGame(); showChoice(); };
   }
-  function autoChoose() { let n = 0; while (G.me.choices.length) { choose(G.me, 0); n++; } const m = root && root.querySelector(".ar-choice"); if (m) m.remove(); if (n) note("Choix automatique : tu n'avais pas choisi à temps."); }
+  function autoChoose() { let n = 0; while (G.me.choices.length) { const c = G.me.choices[0]; choose(G.me, c.t === "car" ? Math.max(0, c.opts.findIndex(o => o.by == null)) : 0); n++; } const m = root && root.querySelector(".ar-choice"); if (m) m.remove(); if (n) note("Choix automatique : tu n'avais pas choisi à temps."); }
   /* ---------- sauvegarde : reprendre après une coupure ---------- */
   const SAVEK = "wc-arena-save";
   function saveGame() { if (!G || G.phase === "over" || typeof localStorage === "undefined") return; try { const o = Object.assign({}, G, { rng: undefined, me: undefined, fights: undefined, rs: G.rng.a, mei: G.me.id, phase: "plan" }); localStorage.setItem(SAVEK, JSON.stringify({ t: Date.now(), mp: !!G.mp, gid: G.mp ? MP.gid : null, uid: API && API.uid, G: o })); } catch (_) {} }
@@ -1168,8 +1273,8 @@
   function restore(sv) { G = sv.G; G.rng = rng32(G.rs); G.me = G.players[G.mei]; G.fights = null; G.phase = "plan"; EVT = G.event && EVENTS[G.event] ? G.event : null; SET = G.set === "mix" ? SETS[1].concat(SETS[2]) : SETS[G.set] || SETS[1]; CURT = G.set === 3 || G.set === 4 ? G.set : 0; G.players.forEach(p => { p.choices = p.choices || []; p.aug = p.aug || []; }); UI.sel = UI.info = UI.selItem = null; UI.sim = UI.view = null; build0(); }
   /* ---------- fin de partie : enregistrement, fragments ---------- */
   async function logGame() {
-    if (!G || G.logged || !API || !API.rpc) return; G.logged = true; clearSave(); const L = (G.me.place === 1 ? G.me.board : G.lastBoard || []).slice(0, 12).map(x => ({ n: x.n, s: x.star, it: x.it || [] }));
-    try { const r = await rpc("ar_log", { p: { mode: G.duo ? "duo" : "solo", set: String(G.set), mp: !!G.mp, diff: G.diff, humans: G.players.filter(q => !q.bot && q !== G.me && q.team !== G.me.team).length, event: G.event, place: G.duo ? Math.ceil(G.me.place / 2) : G.me.place, n: G.duo ? 4 : G.n, rounds: G.ri, board: L } });
+    if (!G || G.logged || !API || !API.rpc) return; G.logged = true; clearSave(); const L = (G.me.place === 1 ? G.me.board : G.lastBoard || []).slice(0, 12).map(x => ({ n: x.n, s: x.star, it: x.it || [], d: Math.round((x.st || {}).d || 0), k: (x.st || {}).k || 0 }));
+    try { const r = await rpc("ar_log", { p: { mode: G.duo ? "duo" : "solo", set: String(G.set), mp: !!G.mp, diff: G.diff, humans: G.players.filter(q => !q.bot && q !== G.me && q.team !== G.me.team).length, event: G.event, place: G.duo ? Math.ceil(G.me.place / 2) : G.me.place, n: G.duo ? 4 : G.n, rounds: G.ri, board: L, extra: { aug: G.me.aug || [], hp: Math.max(0, G.me.hp), lvl: G.me.lvl, wins: G.stat.wins, fights: G.stat.fights, st: G.info.st + "-" + G.info.k } } }); prefLoad();
       const el = root && root.querySelector("#ar-rew"); if (r && r.frag > 0 && API.addFrag) API.addFrag(r.frag);
       G.rewTxt = r && r.frag > 0 ? `+${r.frag} fragments ✦` : G.ri < 10 ? "Pas de fragments : il faut jouer au moins 10 manches." : "Pas de fragments : une seule partie récompensée toutes les 5 minutes."; const el2 = root && root.querySelector("#ar-rew"); if (el2) el2.textContent = G.rewTxt; if (false) el.textContent = r && r.frag > 0 ? `+${r.frag} fragments ✦` : G.ri < 10 ? "Pas de fragments : il faut jouer au moins 10 manches." : r && r.left === 0 ? "Plafond de fragments du jour atteint." : "Pas de fragments pour cette place."; } catch (_) {}
   }
@@ -1178,7 +1283,43 @@
     root.innerHTML = `<div class="ar-menu"><h1>🏆 Classement</h1><div id="ar-lb"><p>Chargement…</p></div><div class="ar-row"><button class="ar-b" data-act="back">Retour</button></div></div>`; root.onclick = e => { if (e.target.closest("[data-act=back]")) menu(); };
     let d; try { d = await rpc("ar_board"); } catch (e) { return note(e.message); } const b = root.querySelector("#ar-lb"); if (!b) return;
     b.innerHTML = `<div class="ar-box"><h3>Joueurs</h3>${d.top.length ? `<div class="ar-tbl"><b>Joueur</b><b>🏆</b><b>Podiums</b><b>Parties</b>${d.top.map(x => `<span>${esc(API.name(x.u))}</span><span>${x.wins}</span><span>${x.top}</span><span>${x.games}</span>`).join("")}</div><p class="ar-hint">Seules les parties d'au moins 10 manches comptent. Podium : 4 premiers (2 premières équipes en duo).</p>` : `<p>Aucune partie enregistrée pour l'instant.</p>`}</div>
-      <div class="ar-box"><h3>Mes dernières parties</h3>${d.fav ? `<p>Ton unité fétiche : <b>${esc(d.fav)}</b></p>` : ""}${d.mine.map(g => `<div class="ar-lrow"><b>${g.place === 1 ? "🏆 1re" : g.place + "e"}${g.mode === "duo" ? " (duo)" : ""}</b><span>${new Date(g.at).toLocaleDateString("fr-BE")} · ${g.mp ? "multijoueur" : "solo"} · set ${esc(g.set)} · ${g.rounds} manches${g.frag ? ` · +${g.frag} ✦` : ""}</span><span class="ar-plm">${(g.board || []).slice(0, 8).map(x => UN[x.n] ? `<i class="c${UN[x.n].c}" style="${bg(x.n)}"></i>` : "").join("")}</span></div>`).join("") || `<p>Tu n'as pas encore terminé de partie.</p>`}</div>`;
+      <div class="ar-box"><h3>Mes dernières parties</h3>${d.fav ? `<p>Ton unité fétiche : <b>${esc(d.fav)}</b></p>` : ""}${d.mine.length ? `<p class="ar-hint">Touche une partie pour revoir ton équipe en détail.</p>` : ""}${d.mine.map((g, i) => `<button class="ar-lrow ar-hrow" data-g="${i}"><b>${g.place === 1 ? "🏆 1re" : g.place + "e"}${g.mode === "duo" ? " (duo)" : ""}</b><span>${new Date(g.at).toLocaleDateString("fr-BE")} · ${g.mp ? "multijoueur" : "solo"} · set ${esc(g.set)} · ${g.rounds} manches${g.frag ? ` · +${g.frag} ✦` : ""}</span><span class="ar-plm">${(g.board || []).slice(0, 8).map(x => UN[x.n] ? `<i class="c${UN[x.n].c}" style="${bg(x.n)}"></i>` : "").join("")}</span></button>`).join("") || `<p>Tu n'as pas encore terminé de partie.</p>`}</div>`;
+    b.onclick = e => { const r = e.target.closest("[data-g]"); if (r) gameSheet(d.mine[+r.dataset.g]); };
+  }
+  // fiche d'une ancienne partie : équipe finale, objets, améliorations
+  function gameSheet(g) {
+    if (!g) return; const x = g.extra || {}, B = (g.board || []).filter(u => UN[u.n]), cnt = traitsOf(B.map(u => ({ n: u.n, it: (u.it || []).filter(id => ITEM[id]) })), x.aug || []), act = Object.keys(cnt).filter(k => TR[k] && tier(k, cnt[k]) >= 0), m = document.createElement("div"); m.className = "ar-modal";
+    m.innerHTML = `<div class="ar-sheet ar-gsheet"><h2>${g.place === 1 ? "🏆 Victoire" : g.place + "e place"} <small>${new Date(g.at).toLocaleDateString("fr-BE", { day: "numeric", month: "long" })}</small></h2>
+      <p>${g.mp ? "Multijoueur" : "Solo"}${g.mode === "duo" ? " en duo" : ""} · set ${esc(g.set)}${g.diff ? " · bots " + esc(g.diff) : ""}${g.event && EVENTS[g.event] ? " · " + EVENTS[g.event][0] + " " + EVENTS[g.event][1] : ""} · ${g.rounds} manches${x.st ? " (jusqu'à " + esc(x.st) + ")" : ""}${g.frag ? ` · +${g.frag} ✦` : ""}</p>
+      ${x.fights ? `<p class="ar-gl">${x.wins}/${x.fights} combats gagnés · niveau ${x.lvl} · ❤️ ${x.hp} PV à la fin</p>` : ""}
+      ${(x.aug || []).filter(k => AUG[k]).length ? `<p class="ar-gl"><b>Améliorations :</b> ${x.aug.filter(k => AUG[k]).map(k => AUG[k][0] + " " + AUG[k][1]).join(" · ")}</p>` : ""}
+      ${act.length ? `<p class="ar-ctr">${act.map(k => `${TICO(k)} ${TNAME(k)} ${cnt[k]}`).join(" · ")}</p>` : ""}
+      <div class="ar-ctab">${B.map(u => `<div class="ar-crow c${UN[u.n].c}"><div class="ar-cmini" style="${bg(u.n)}"></div><div class="ar-cn"><b>${esc(artOf(u.n).nm)}</b><small>${stars(u.s || 1)}</small></div><span class="ar-hit">${(u.it || []).filter(id => ITEM[id]).map(id => `<i title="${esc(ITEM[id].n)}">${ITEM[id].ic}</i>`).join("")}</span>${u.d != null ? `<span>⚔️ ${fmt(u.d)}</span><span>💀 ${u.k || 0}</span>` : ""}</div>`).join("") || "<p>Équipe non enregistrée.</p>"}</div>
+      <button class="ar-b" data-x>Fermer</button></div>`;
+    root.appendChild(m); m.onclick = e => { if (e.target === m || e.target.closest("[data-x]")) m.remove(); };
+  }
+  /* ---------- apparence : avatar, plateau, effet de victoire ---------- */
+  async function lookScreen() {
+    const S = PREF.stats, st = { tab: "", q: "", list: null };
+    const draw = () => { const av = PREF.me.av && PREF.me.av.url ? PREF.me.av : API.avatar ? API.avatar(API.uid) : null;
+      root.innerHTML = `<div class="ar-menu ar-look"><h1>🎨 Apparence</h1><p class="ar-hint">Tout ceci est purement esthétique : aucun avantage en jeu. Tes parties d'au moins 10 manches : ${S.games} terminée${S.games > 1 ? "s" : ""}, ${S.top} podium${S.top > 1 ? "s" : ""}, ${S.wins} victoire${S.wins > 1 ? "s" : ""}.</p>
+        <div class="ar-box"><h3>Ton avatar sur le plateau</h3><div class="ar-lkav"><span class="ar-ava demo">${avIn(av && av.url ? av : { em: "👑" })}</span><div><p>${PREF.me.av && PREF.me.av.url ? "Tu as choisi : <b>" + esc(PREF.me.av.nm || "une image") + "</b>." : "Par défaut : ta photo de profil."} Touche ton avatar pendant une partie pour envoyer une émote.</p>
+          <div class="ar-row l"><button class="ar-b ${PREF.me.av ? "" : "on"}" data-av="">Photo de profil</button><button class="ar-b ${st.tab === "card" ? "on" : ""}" data-avt="card">Choisir une carte</button><button class="ar-b ${st.tab === "fus" ? "on" : ""}" data-avt="fus">Choisir une fusion</button></div></div></div>
+          ${st.tab ? `<input class="ar-lkq" id="ar-lkq" placeholder="Chercher ${st.tab === "card" ? "une carte" : "une fusion"}…" value="${esc(st.q)}"><div class="ar-lkgrid" id="ar-lkgrid"></div>` : ""}</div>
+        <div class="ar-box"><h3>Plateau</h3><div class="ar-lkrow">${BOARDS.map(([k, n, c, ok]) => { const u = ok(S); return `<button class="ar-lkt ${(PREF.me.board || "") === k ? "on" : ""} ${u ? "" : "lock"}" data-bd="${k}" ${u ? "" : "disabled"}><span class="ar-plate mini" data-bd="${k}"></span><b>${n}</b><small>${u ? (k ? "débloqué" : c) : "🔒 " + c}</small></button>`; }).join("")}</div></div>
+        <div class="ar-box"><h3>Effet de victoire</h3><p class="ar-hint">Il se joue sur le plateau à chaque combat gagné ; ton adversaire le voit aussi.</p><div class="ar-lkrow">${VFX.map(([k, n, ic, c, ok]) => { const u = ok(S); return `<button class="ar-lkt fx ${(PREF.me.fx || "") === k ? "on" : ""} ${u ? "" : "lock"}" data-fx="${k}" ${u ? "" : "disabled"}><i>${ic}</i><b>${n}</b><small>${u ? (k ? "débloqué" : c) : "🔒 " + c}</small></button>`; }).join("")}</div></div>
+        <div class="ar-row"><button class="ar-b" data-act="back">Retour</button></div></div>`;
+      const q = root.querySelector("#ar-lkq"); if (q) { q.oninput = () => { st.q = q.value; grid(); }; grid(); } };
+    const grid = () => { const g = root.querySelector("#ar-lkgrid"); if (!g) return; if (!st.list) { g.innerHTML = `<p class="ar-hint">Chargement…</p>`; return; } const k = st.q.trim().toLowerCase(), L = st.list.filter(x => x.url && (!k || String(x.nm).toLowerCase().includes(k))); st.shown = L.slice(0, 60);
+      g.innerHTML = st.shown.map((x, i) => `<button class="ar-lkc" data-pickav="${i}" title="${esc(x.nm)}"><i style="background-image:url('${cssUrl(x.url)}');background-position:${x.px == null ? 50 : +x.px}% ${x.py == null ? 30 : +x.py}%"></i><span>${esc(x.nm)}</span></button>`).join("") + (L.length > 60 ? `<p class="ar-hint">${L.length - 60} autres : précise ta recherche.</p>` : "") || `<p class="ar-hint">${st.tab === "fus" ? "Aucune fusion avec une image." : "Aucune carte trouvée."}</p>`; };
+    root.onclick = async e => { const t = e.target;
+      if (t.closest("[data-act=back]")) { root.onclick = null; return menu(); }
+      const tb = t.closest("[data-avt]"); if (tb) { st.tab = st.tab === tb.dataset.avt ? "" : tb.dataset.avt; st.q = ""; st.list = null; draw(); if (st.tab) { const k = st.tab; let L = []; try { L = k === "card" ? (API.cards ? API.cards() : []) : (API.fusions ? await API.fusions() : []); } catch (_) {} if (st.tab === k) { st.list = L || []; grid(); } } return; }
+      const d0 = t.closest("[data-av]"); if (d0) { delete PREF.me.av; st.tab = ""; prefSave(); return draw(); }
+      const pk = t.closest("[data-pickav]"); if (pk) { const x = (st.shown || [])[+pk.dataset.pickav]; if (!x) return; PREF.me.av = { k: st.tab, id: String(x.id), nm: String(x.nm).slice(0, 80), url: x.url, url2: x.url2 || undefined, px: x.px == null ? 50 : Math.round(x.px), py: x.py == null ? 30 : Math.round(x.py) }; st.tab = ""; prefSave(); return draw(); }
+      const bd = t.closest("button[data-bd]"); if (bd && !bd.disabled) { PREF.me.board = bd.dataset.bd; prefSave(); return draw(); }
+      const fx = t.closest("[data-fx]"); if (fx && !fx.disabled) { PREF.me.fx = fx.dataset.fx; prefSave(); draw(); const b = document.createElement("div"); b.id = "ar-board"; b.className = "ar-fxdemo"; root.appendChild(b); winFx(fx.dataset.fx); setTimeout(() => b.remove(), 2700); return; } };
+    draw();
   }
   async function statsScreen() {
     root.innerHTML = `<div class="ar-menu"><h1>📊 Équilibrage</h1><div id="ar-lb"><p>Chargement…</p></div><div class="ar-row"><button class="ar-b" data-act="back">Retour</button></div></div>`; root.onclick = e => { if (e.target.closest("[data-act=back]")) menu(); };
@@ -1239,11 +1380,12 @@
   function note(t) { if (!root) return; const o = root.querySelector(".ar-toast"); if (o) o.remove(); const d = document.createElement("div"); d.className = "ar-toast"; d.textContent = t; root.appendChild(d); setTimeout(() => d.remove(), 3200); }
   function onClick(e) {
     const t = e.target; if (UI.noClick && Date.now() - UI.noClick < 200) return;
+    const em = t.closest("[data-emo]"); if (em) return sendEmote(em.dataset.emo);
     const inf = t.closest("[data-info]"); if (inf) { e.stopPropagation(); UI.info = { n: inf.dataset.info, star: 1 }; return drawInfo(); }
     const act = t.closest("[data-act]"); if (act && !act.disabled) return doAct(act.dataset.act);
     const tr = t.closest("[data-trait]"); if (tr) return traitPop(tr.dataset.trait);
     const rc = t.closest("[data-reci]"); if (rc) { const I = ITEM[rc.dataset.reci], m = document.createElement("div"); m.className = "ar-modal"; m.innerHTML = `<div class="ar-sheet"><div class="ar-info open" style="position:static;margin:0;border:0">${itemHTML(I.id)}</div><p class="ar-hint">Pour le fabriquer : pose ${COMP[I.mk[0]].ic} ${COMP[I.mk[0]].n} et ${COMP[I.mk[1]].ic} ${COMP[I.mk[1]].n} sur la même unité.</p><button class="ar-b" data-x>Fermer</button></div>`; root.appendChild(m); m.onclick = ev => { if (ev.target === m || ev.target.closest("[data-x]")) m.remove(); }; return; }
-    const itb = t.closest("[data-item]"); if (itb && G && G.phase !== "over") { const k = itb.dataset.item === "magnet" ? "magnet" : +itb.dataset.item; if (typeof k === "number" && typeof UI.selItem === "number" && UI.selItem !== k && isComp(G.me.items[k]) && isComp(G.me.items[UI.selItem])) return craft(UI.selItem, k); UI.sel = null; UI.selItem = UI.selItem === k ? null : k; UI.info = UI.selItem == null ? null : { item: k === "magnet" ? "magnet" : G.me.items[k] }; if (UI.selItem != null) sfx("pick"); return drawAll(); }
+    const itb = t.closest("[data-item]"); if (itb && G && G.phase !== "over") { const k = itb.dataset.item === "magnet" ? "magnet" : +itb.dataset.item; if (typeof k === "number" && typeof UI.selItem === "number" && UI.selItem !== k && SP(G.me.items[UI.selItem]) === "tool") return toolInv(UI.selItem, k); if (typeof k === "number" && typeof UI.selItem === "number" && UI.selItem !== k && isComp(G.me.items[k]) && isComp(G.me.items[UI.selItem])) return craft(UI.selItem, k); UI.sel = null; UI.selItem = UI.selItem === k ? null : k; UI.info = UI.selItem == null ? null : { item: k === "magnet" ? "magnet" : G.me.items[k] }; if (UI.selItem != null) sfx("pick"); return drawAll(); }
     const sc = t.closest("[data-scout]"); if (sc && G && !G.fights) return scout(G.players[+sc.dataset.scout]);
     const pl = t.closest("[data-pl]"); if (pl && G && G.fights) { const q = G.players[+pl.dataset.pl], f = G.fights.find(x => x.a === q || x.b === q); if (f && f !== UI.view) { if (EVT === "brouillard" && f !== UI.fight) { sfx("err"); note("🌫️ Brouillard : impossible de regarder les autres combats."); return; } sfx("pick"); watch(f); } return; }
     if (!G || G.phase === "over") return;
@@ -1261,6 +1403,10 @@
     const p = G && G.me;
     if (a === "quit") { if (!G || G.phase === "over" || confirm(G.mp ? "Quitter la partie ? Les autres continueront sans toi." : "Quitter la partie en cours ?")) close(); return; }
     if (a === "help") return help();
+    if (a.startsWith("dmg:")) { const k = a.slice(4); if (k === "x") UI.dmgFoe = !UI.dmgFoe; else UI.dmgTab = k; return drawDmg(); }
+    if (a === "recap") return recap();
+    if (a === "emo") { const b = $("#ar-emo"); if (b) b.hidden = !b.hidden; return; }
+    if (a === "nextfoe") { const nx = nextFoe(); if (nx && nx.p) scout(nx.p); else if (nx && nx.boss) { UI.sel = null; UI.info = { boss: nx.boss }; drawInfo(); } else if (nx && nx.fog) note("🌫️ Brouillard : impossible de savoir qui t'attend."); return; }
     if (a === "vol") { const v = $("#ar-vol"); if (v) v.hidden = !v.hidden; return; }
     if (a === "skip") return cineEnd();
     if (a === "myfight") { if (G && G.fights && UI.fight) watch(UI.fight); return; }
@@ -1311,7 +1457,7 @@
     $("#ar-timer").textContent = f === UI.fight && !G.spec ? "contre " + (f.b === G.me ? f.a.name : foeName(f)) : `👁 ${f.a.name} contre ${foeName(f)}`;
     let v = $("#ar-view"); if (f !== UI.fight || G.spec) { if (!v) { v = document.createElement("div"); v.id = "ar-view"; v.className = "ar-view"; $("#ar-board").appendChild(v); }
       v.innerHTML = `<span>👁 ${esc(f.a.name)} · ${esc(foeName(f))}</span>${G.spec ? "" : `<button class="ar-b" data-act="myfight">↩ mon combat</button>`}`; } else if (v) v.remove();
-    drawPlayers(); drawDmg();
+    drawPlayers(); drawDmg(); drawAva();
   }
   // si je suis le camp du haut dans la simulation, on retourne l'affichage pour que mon équipe reste en bas
   const VP = (R, C) => UI.flip ? hexPos(7 - R, 6 - C) : hexPos(R, C), VS = sd => UI.flip ? 1 - sd : sd;
@@ -1325,7 +1471,8 @@
     const ended = roundTick(); G.fights.forEach(f => { if (f === UI.view) showEvents(f.S); f.S.ev.length = 0; });
     for (const f of ended) { const S = f.S; { f.done = true; const g0 = G.me.gold; resolveFight(f, S);
         if (f === UI.fight && !G.spec) { G.hist[G.ri] = f.res.w ? 1 : 0; sfx(f.res.w ? "win" : "lose"); const b = $("#ar-banner"); b.hidden = false; b.className = "ar-banner " + (f.res.w ? "win" : "lose");
-          b.innerHTML = (f.res.w ? `Victoire !<small>+${G.me.gold - g0} 🪙</small>` : `Défaite<small>−${f.res.d} PV</small>`) + (f.res.it && f.res.it.length || f.res.pick ? `<small class="ar-loot">Butin : ${(f.res.it || []).map(id => ITEM[id].ic).join(" ")}${f.res.pick ? " + 1 au choix 🎁" : ""}</small>` : "") + "";
+          b.innerHTML = (f.res.w ? `Victoire !<small>+${G.me.gold - g0} 🪙</small>` : `Défaite<small>−${f.res.d} PV</small>`) + (f.res.it && f.res.it.length || f.res.pick ? `<small class="ar-loot">Butin : ${(f.res.it || []).map(id => ITEM[id].ic).join(" ")}${f.res.pick ? " + enclume ⚒️" : ""}${f.res.anv ? " + " + ANV[f.res.anv][0] : ""}</small>` : "") + "";
+          { const q = f.a === G.me ? f.b : f.a; if (f.res.w) winFx(PREF.me.fx); else if (q && !q.bot && q.uid) winFx((PREF.all[q.uid] || {}).fx); if (q && q.bot && Math.random() < .45) setTimeout(() => emoteOf(q, f.res.w ? ["😭", "😡", "😱", "GG"][Math.floor(Math.random() * 4)] : ["😂", "👍", "🫡", "GG"][Math.floor(Math.random() * 4)]), 500); }
           setTimeout(() => { if (root) $("#ar-banner").hidden = true; }, 1500); drawTop(); drawShop(); drawItems();
           if (G.duo) { const mate = G.players.find(q => q.team === G.me.team && q !== G.me), pf = mate && G.fights.find(x => x !== f && !x.done && (x.a === mate || x.b === mate)); if (pf) { setTimeout(() => { if (root && G && G.fights && !pf.done && UI.view === f) watch(pf); }, 1300); } } }
         drawPlayers(); } }
@@ -1357,7 +1504,7 @@
     }
   }
   function endRound() {
-    if (!root || !G) return; const v = $("#ar-view"); if (v) v.remove(); $("#ar-banner").hidden = true; UI.sim = UI.view = null; G.fights = null; dragEnd(); UI.sel = null; UI.info = null;
+    if (!root || !G) return; const v = $("#ar-view"); if (v) v.remove(); $("#ar-banner").hidden = true; if (UI.fight && UI.fight.S) { UI.lastSim = UI.fight.S; UI.lastFlip = UI.fight.b === G.me; } UI.sim = UI.view = null; G.fights = null; dragEnd(); UI.sel = null; UI.info = null;
     roundEnd(); if (G.phase === "over") return over(); if (G.spec) return specWait(); music("main"); drawAll(); startTimer();
   }
   const fmt = n => Math.round(n).toLocaleString("fr-FR");
@@ -1400,5 +1547,5 @@
       <p class="ar-rew" id="ar-rew">${G.rewTxt || ""}</p>
       <div class="ar-row"><button class="ar-b go" data-act="again">Rejouer</button><button class="ar-b" data-act="quit">Quitter</button></div></div>`;
   }
-  W.WikiArena = { open, close, _t: { AUG, choose, cap, SETS, playRound, roundTick, EVENTS, MP, mpGo, packBoard, UN, get SET() { return SET; }, TR, newGame, simRun, simInit, step, teamOf, buy, sell, merge, botTurn, prepareFights, resolveFight, resolveOthers, roundEnd, watch, roundInfo, pveTeam, TRK, BOSS, ITEM, FUS, COMP, equip, giveItems, cine, get G() { return G; } } };
+  W.WikiArena = { open, close, _t: { showChoice, drawAll, winFx, emoteOf, PREF, gameSheet, nextFoe, carousel, isCar, bossAnvil, SP, BASEK, ARTK, EMB, traitsOf, AUG, choose, cap, SETS, playRound, roundTick, EVENTS, MP, mpGo, packBoard, UN, get SET() { return SET; }, TR, newGame, simRun, simInit, step, teamOf, buy, sell, merge, botTurn, prepareFights, resolveFight, resolveOthers, roundEnd, watch, roundInfo, pveTeam, TRK, BOSS, ITEM, FUS, COMP, equip, giveItems, cine, get G() { return G; } } };
 })();
