@@ -3,7 +3,7 @@
   "use strict";
   const W = typeof window !== "undefined" ? window : globalThis;
   const IDS = W.ARENA_IDS || {};
-  const ORI = { catch: ["Catch", "🤼"], pol: ["Politique", "🏛️"], hor: ["Horreur", "👻"], manga: ["Manga", "🍥"], jv: ["Jeux vidéo", "🎮"], meme: ["Memes", "😹"], da: ["Dessins animés", "📺"], hero: ["Super-héros", "🦸"], vid: ["Vidéastes", "🎬"], chat: ["Chat", "🐱"], series: ["Séries", "🎞️"], disney: ["Disney", "🏰"], mytho: ["Mythologie", "⚡"], wc: ["Joueurs Wiki Cards", "🃏"], chant: ["Chanteurs", "🎤"], hist: ["Histoire", "📜"], actx: ["Actrices X", "🔞"] };
+  const ORI = { catch: ["Catch", "🤼"], pol: ["Politique", "🏛️"], hor: ["Horreur", "👻"], manga: ["Manga", "🍥"], jv: ["Jeux vidéo", "🎮"], meme: ["Memes", "😹"], da: ["Dessins animés", "📺"], hero: ["Super-héros", "🦸"], vid: ["Vidéastes", "🎬"], chat: ["Chat", "🐱"], series: ["Séries", "🎞️"], disney: ["Disney", "🏰"], mytho: ["Mythologie", "⚡"], wc: ["Joueurs Wiki Cards", "🃏"], chant: ["Chanteurs", "🎤"], hist: ["Histoire", "📜"], actx: ["Actrices X", "🔞"], ins: ["Insolite", "🤯"] };
   const CLS = { col: ["Colosse", "🛡️"], bag: ["Bagarreur", "👊"], ass: ["Assassin", "🗡️"], tir: ["Tireur", "🏹"], mag: ["Mage", "✨"], sou: ["Soutien", "💚"], str: ["Stratège", "📣"] };
   const TNAME = k => (ORI[k] || CLS[k])[0], TICO = k => (ORI[k] || CLS[k])[1];
   // synergies : paliers (t), valeurs par palier (v), description (d)
@@ -25,6 +25,7 @@
     chant: { t: [3, 5, 7, 9], v: [[15], [30], [45], [70]], d: v => `Les Chanteurs commencent le combat avec ${v[0]} mana.` },
     hist: { t: [3, 5, 7, 9], v: [[10], [20], [35], [55]], d: v => `Savoir : toute ton équipe gagne ${v[0]} % de puissance des sorts.` },
     actx: { t: [3, 5, 7, 9], v: [[8], [15], [24], [35]], d: v => `Charme : les ennemis attaquent ${v[0]} % moins vite.` },
+    ins: { t: [3, 5, 7, 9], v: [[15], [25], [40], [60]], d: v => `Improbable : une fois par combat, chaque Insolite a ${v[0]} % de chances de survivre à un coup fatal.` },
     col: { t: [2, 4, 6], v: [[200], [450], [800]], d: v => `Les Colosses gagnent ${v[0]} PV.` },
     bag: { t: [2, 4, 6], v: [[10], [20], [35]], d: v => `Les Bagarreurs se soignent de ${v[0]} % des dégâts qu'ils infligent.` },
     ass: { t: [2, 4, 6], v: [[15, 20], [30, 40], [50, 60]], d: v => `Les Assassins sautent sur la ligne arrière et gagnent ${v[0]} % de chance de critique et ${v[1]} % de dégâts critiques.` },
@@ -38,7 +39,7 @@
   const HPB = [550, 700, 850, 1050, 1300], ADB = [45, 52, 62, 75, 95], SPD = [200, 260, 330, 430, 620], STAR = [1, 1.8, 3.24], SSTAR = [1, 1.5, 2.4];
   const COSTC = ["#8a94a6", "#2fbf71", "#3b82f6", "#b44cf0", "#f5b301"];
   const UN = {};   // unités du set
-  let CURSET = 1; const SETS = { 1: [], 2: [], 3: [], 4: [] };
+  let CURSET = 1; const SETS = { 1: [], 2: [], 3: [], 4: [], 5: [] };
   const U = (n, c, cl, o, s) => { UN[n] = { n, c, cl, o, s }; SETS[CURSET].push(n); };
   // --- Set 1 ---
   U("Rey Mysterio", 1, "ass", ["catch"], { k: "strike", p: .8, stun: .5, n: "619", t: "Frappe sa cible et l'étourdit." });
@@ -309,6 +310,73 @@
   U("Angela White", 5, "col", ["actx"], { k: "aoeS", p: 1.1, r: 2, stun: 1.8, n: "Présence", t: "Impose sa présence : étourdit tous les ennemis dans une large zone." });
   U("Riley Reid", 5, "str", ["actx"], { k: "buff", who: "all", s: "as", v: .35, d: 6, m: 60, n: "Tête d'affiche", t: "Toute l'équipe gagne 35 % de vitesse d'attaque pendant 6 s." });
   // les Docteurs envoyés par le TARDIS : [PV, dégâts, vitesse, portée, sort]
+  // --- Set 5 : 5 univers de 13 unités (en test, réservé aux admins) ---
+  CURSET = 5;
+  U("Boule de Neige II", 1, "ass", ["da", "chat"], { k: "strike", p: .5, phys: 1, n: "Coup de griffe", t: "Un coup de griffe : critique garanti." });
+  U("Kenny McCormick", 1, "bag", ["da"], { k: "strike", p: .9, pas: "revive", n: "Oh mon Dieu !", t: "Frappe sa cible. Passif « Ils ont tué Kenny ! » : revient une fois à la vie." });
+  U("Petit Ours Brun", 1, "sou", ["da"], { k: "heal", who: "low", p: .9, n: "Gros câlin", t: "Soigne l'allié le plus blessé." });
+  U("Marsupilami", 2, "bag", ["da"], { k: "strike", p: 1.1, stun: 1, n: "Houba hop !", t: "Un coup de queue en poing : dégâts et étourdissement." });
+  U("Timmy", 2, "tir", ["da"], { k: "strike", p: .6, stun: 1, n: "TIMMY !", t: "Crie son nom de toutes ses forces : sa cible est étourdie." });
+  U("Mammon", 2, "mag", ["da"], { k: "strike", p: 1.3, pas: "goldkill", n: "Avarice", t: "Blesse sa cible. Passif : 1 or par élimination (2 max par combat)." });
+  U("Kim Possible", 3, "ass", ["da"], { k: "strike", p: 1.3, tp: "low", untarg: 1, n: "Mission possible", t: "Surgit sur l'ennemi le plus faible, puis s'éclipse au grappin : inciblable 1 s." });
+  U("Babar", 3, "col", ["da"], { k: "taunt", r: 2, d: 3, v: 25, m: 75, n: "Roi des éléphants", t: "Provoque les ennemis proches et donne de l'armure à toute l'équipe." });
+  U("Popeye", 3, "bag", ["da"], { k: "buff", who: "self", s: "ad", v: .8, d: 5, n: "Épinards", t: "Avale une boîte d'épinards : +80 % de dégâts d'attaque pendant 5 s." });
+  U("Caine", 4, "str", ["da"], { k: "summon", cnt: [2, 2, 3], hp: 450, ad: 45, m: 70, sn: "Gloink", n: "Nouvelle aventure !", t: "Fait apparaître des Gloinks qui se battent pour lui." });
+  U("David Martinez", 4, "ass", ["da"], { k: "buff", who: "self", s: "as", v: .9, d: 5, n: "Sandevistan", t: "Le temps ralentit autour de lui : +90 % de vitesse d'attaque pendant 5 s." });
+  U("Korra", 5, "mag", ["da"], { k: "aoeT", p: 1.3, r: 2, stun: 1.5, n: "État d'Avatar", t: "Déchaîne les quatre éléments : dégâts et étourdissement dans une large zone." });
+  U("Homer Simpson", 5, "col", ["da"], { k: "heal", who: "self", p: 1.6, selfArmor: 20, pas: "enrage", n: "Mmmh… donuts", t: "Se soigne beaucoup et gagne de l'armure. Passif « D'oh ! » : dès qu'il est blessé, il s'enrage." });
+  U("Samuel Étienne", 1, "str", ["vid"], { k: "buff", who: "near", s: "as", v: .25, d: 5, m: 50, n: "La revue de presse", t: "Les alliés proches gagnent 25 % de vitesse d'attaque pendant 5 s." });
+  U("TheGreatReview", 1, "tir", ["vid"], { k: "strike", p: .5, phys: 1, n: "Test sans pitié", t: "Une critique… critique : coup critique garanti." });
+  U("Jake Paul", 1, "ass", ["vid"], { k: "strike", p: 1, stun: .6, n: "Crochet du droit", t: "Un crochet qui étourdit sa cible." });
+  SETS[5].push("Maghla");
+  U("Mister V", 2, "sou", ["vid"], { k: "heal", who: "near", p: .8, n: "Pizza Delamama", t: "Distribue des parts de pizza : soigne les alliés proches." });
+  U("Anyme023", 2, "bag", ["vid"], { k: "strike", p: 1.2, pas: "enrage", n: "Tilt", t: "Frappe sa cible. Passif : dès qu'il est blessé, il s'enrage." });
+  U("Doigby", 3, "col", ["vid"], { k: "taunt", r: 2, d: 3, v: 25, m: 75, n: "Coup de gueule", t: "Crie si fort que les ennemis proches ne visent plus que lui ; toute l'équipe gagne de l'armure." });
+  U("Feldup", 3, "mag", ["vid"], { k: "strike", p: 1.8, vuln: .25, d: 6, n: "Findings", t: "Expose le secret de sa cible : elle subit 25 % de dégâts en plus." });
+  U("Etoiles", 3, "str", ["vid"], { k: "mana", r: 2, v: 35, m: 60, n: "Culture générale", t: "Une bonne réponse : donne 35 mana aux alliés proches." });
+  U("Cyprien Iov", 4, "mag", ["vid"], { k: "summon", cnt: [1, 1, 2], clone: .5, m: 80, sn: "Cyprien (un autre rôle)", n: "Le sketch", t: "Il joue tous les rôles : fait apparaître un double de lui-même." });
+  U("Baghera Jones", 4, "sou", ["vid"], { k: "heal", who: "near", p: 1.1, sh: .5, n: "Douce voix", t: "Soigne et protège les alliés proches." });
+  U("Faker", 5, "tir", ["vid"], { k: "far", p: 2, stun: 1.5, n: "What was that ?!", t: "Un coup de génie sur l'ennemi le plus éloigné : énormes dégâts et étourdissement." });
+  U("Kameto", 5, "str", ["vid"], { k: "buff", who: "all", s: "amp", v: .35, d: 6, m: 60, n: "Blue Wall", t: "Toute l'équipe inflige 35 % de dégâts en plus pendant 6 s." });
+  U("Alfira", 1, "sou", ["jv"], { k: "buff", who: "near", s: "ad", v: .3, d: 5, m: 50, n: "Inspiration bardique", t: "Les alliés proches gagnent 30 % de dégâts d'attaque pendant 5 s." });
+  U("Felyne", 1, "mag", ["jv", "chat"], { k: "aoeT", p: .7, r: 1, n: "Petite bombe tonneau", t: "Une bombe explose sur sa cible et ses voisins." });
+  U("Chopper", 1, "col", ["jv"], { k: "far", p: .6, stun: .8, pull: 1, n: "Crochet", t: "Attrape l'ennemi le plus éloigné au crochet et le ramène jusqu'à lui." });
+  U("Rayman", 2, "tir", ["jv"], { k: "far", p: 1, n: "Poing télescopique", t: "Son poing vole jusqu'à l'ennemi le plus éloigné." });
+  U("Sackboy", 2, "sou", ["jv"], { k: "heal", who: "low", p: .9, sh: .5, n: "Rafistolage", t: "Recoud l'allié le plus blessé : soin et bouclier." });
+  U("Sonar", 2, "bag", ["jv"], { k: "transform", hp: 300, ad: .25, n: "La Bête", t: "Se change en chauve-souris géante : gagne des PV et des dégâts." });
+  U("Niko Bellic", 3, "tir", ["jv"], { k: "far", p: 1.2, stun: 1, n: "On va au bowling ?", t: "Une boule de bowling sur l'ennemi le plus éloigné : dégâts et étourdissement." });
+  U("Edward Kenway", 3, "ass", ["jv"], { k: "strike", p: 1.4, tp: "low", pas: "goldkill", n: "Assassinat aérien", t: "Fond sur l'ennemi le plus faible. Passif : 1 or par élimination (2 max par combat)." });
+  U("Boo", 3, "mag", ["jv"], { k: "strike", p: 1.6, untarg: 1.5, n: "Timide", t: "Blesse sa cible puis devient intangible : inciblable 1,5 s." });
+  U("Monokuma", 4, "str", ["jv"], { k: "half", cnt: 2, pc: [.3, .4, .55], m: 70, n: "L'heure de la punition", t: "Retire une grosse part des PV des 2 ennemis les plus résistants." });
+  U("Reyna", 4, "tir", ["jv"], { k: "multi", cnt: 2, p: .3, phys: 1, drain: 1, n: "Dévoration", t: "Tire sur 2 cibles et se soigne des dégâts infligés." });
+  U("Hoshimi Miyabi", 5, "ass", ["jv"], { k: "strike", p: 1.4, tp: "low", stun: .8, reset: 1, n: "Givre de minuit", t: "Fond sur l'ennemi le plus faible et le gèle. Si elle l'élimine, elle relance son sort aussitôt." });
+  U("Raphaël le Diable", 5, "str", ["jv"], { k: "summon", cnt: [2, 2, 3], hp: 750, ad: 85, m: 70, sn: "Cambion", n: "Pacte infernal", t: "Appelle ses cambions pour faire respecter le contrat." });
+  U("Creme Puff", 1, "sou", ["ins", "chat"], { k: "heal", who: "low", p: .7, n: "Bacon et café", t: "Le régime du plus vieux chat du monde : soigne l'allié le plus blessé." });
+  U("Bubbles", 1, "tir", ["ins"], { k: "multi", cnt: 2, p: .5, n: "Lancer de bananes", t: "Touche 2 ennemis." });
+  U("Mike le poulet sans tête", 1, "bag", ["ins"], { k: "strike", p: .8, pas: "revive", n: "Coup de bec", t: "Frappe sa cible. Passif : même sans tête, il revient une fois à la vie." });
+  U("Robert Bobroczkyi", 2, "col", ["ins", "hor"], { k: "strike", p: 1, stun: 1.2, n: "Contre", t: "2 m 31 sous le panier : contre sa cible et l'étourdit." });
+  U("Sam l'insubmersible", 2, "col", ["ins", "chat"], { k: "dodge", d: 2, v: .4, n: "Insubmersible", t: "Trois naufrages, trois survies : esquive toutes les attaques pendant 2 s, puis frappe plus fort." });
+  U("Tsutomu Yamaguchi", 2, "str", ["ins"], { k: "strike", p: 1, pas: "revive", n: "Double survivant", t: "Frappe sa cible. Passif : survit une fois à un coup fatal." });
+  U("Wojtek", 3, "sou", ["ins"], { k: "buff", who: "all", s: "ad", v: .35, d: 5, m: 60, n: "Caisses d'obus", t: "L'ours soldat ravitaille : toute l'équipe gagne 35 % de dégâts d'attaque pendant 5 s." });
+  U("Le Pétomane", 3, "mag", ["ins"], { k: "line", p: 1.1, weaken: .3, d: 4, n: "La bougie", t: "Un souffle en ligne : dégâts, et les ennemis touchés frappent 30 % moins fort." });
+  U("Le Bigfoot", 3, "ass", ["ins", "hor"], { k: "strike", p: 1.5, untarg: 1.5, n: "Photo floue", t: "Frappe, puis disparaît : inciblable 1,5 s." });
+  U("Jonathan", 4, "col", ["ins"], { k: "heal", who: "self", p: 1.6, selfArmor: 15, n: "Né en 1832", t: "La tortue de 190 ans rentre dans sa carapace : gros soin et armure." });
+  U("Cocaine Bear", 4, "bag", ["ins"], { k: "aoeS", p: .9, r: 1, pas: "enrage", n: "Carnage", t: "Frappe tout autour de lui. Passif : dès qu'il est blessé, il s'enrage." });
+  U("Jack Churchill", 5, "tir", ["ins"], { k: "multi", cnt: 4, p: .3, phys: 1, n: "Arc long", t: "Décoche 4 flèches critiques sur 4 cibles." });
+  U("This Man", 5, "ass", ["ins"], { k: "strike", p: 1.6, tp: "low", stun: 1.5, untarg: 1, n: "Tu as déjà rêvé de cet homme ?", t: "Apparaît près de l'ennemi le plus faible : dégâts, étourdissement, puis il s'évanouit 1 s." });
+  U("Kuriboh", 1, "col", ["manga"], { k: "summon", cnt: [1, 2, 3], clone: .5, m: 80, sn: "Kuriboh", n: "Multiplication", t: "Se multiplie : des copies de lui-même encaissent à sa place." });
+  U("Axel Blaze", 1, "tir", ["manga"], { k: "strike", p: .6, dot: .6, d: 3, n: "Tornade de feu", t: "Un tir enflammé qui brûle pendant 3 s." });
+  U("Kento Nanami", 1, "mag", ["manga"], { k: "strike", p: 1.1, vuln: .2, d: 5, n: "Ratio 7:3", t: "Frappe le point faible : sa cible subit 20 % de dégâts en plus pendant 5 s." });
+  U("Inosuke Hashibira", 2, "bag", ["manga"], { k: "aoeS", p: .45, r: 1, phys: 1, n: "Souffle de la bête", t: "Tranche tous les ennemis adjacents avec ses deux sabres." });
+  U("Totoro", 2, "sou", ["manga"], { k: "shield", who: "all", p: .5, d: 5, m: 70, n: "Sous le parapluie", t: "Abrite toute l'équipe : un bouclier pour chacun." });
+  U("Sachiel", 3, "col", ["manga"], { k: "boom", p: .9, r: 2, sh: .6, n: "Autodestruction", t: "Se protège 3 s derrière son champ AT, puis explose dans une large zone." });
+  U("Tapion", 3, "str", ["manga"], { k: "aoeT", p: .8, r: 1, stun: 1.2, m: 70, n: "Mélodie de l'ocarina", t: "Sa mélodie blesse et étourdit sa cible et ses voisins." });
+  U("Doflamingo", 3, "sou", ["manga"], { k: "buff", who: "all", s: "as", v: .25, d: 5, m: 55, n: "Marionnettiste", t: "Tire les ficelles : toute l'équipe gagne 25 % de vitesse d'attaque pendant 5 s." });
+  U("Hisoka", 4, "tir", ["manga"], { k: "far", p: 1.5, stun: 1, pull: 1, n: "Bungee Gum", t: "Élastique et collant : attire l'ennemi le plus éloigné jusqu'à lui, le blesse et l'étourdit." });
+  U("Meliodas", 4, "bag", ["manga"], { k: "dodge", d: 2.5, v: .5, n: "Full Counter", t: "Renvoie tout : esquive toutes les attaques pendant 2,5 s, puis frappe plus fort." });
+  U("Neferpitou", 4, "ass", ["manga", "chat"], { k: "strike", p: 1.6, tp: "low", n: "Terpsichora", t: "Bondit sur l'ennemi le plus faible." });
+  U("Big Mom", 5, "col", ["manga"], { k: "summon", cnt: [2, 2, 3], hp: 700, ad: 80, m: 80, sn: "Homie", n: "Zeus et Prométhée", t: "Donne vie à ses Homies, qui se battent pour elle." });
+  U("Makima", 5, "str", ["manga"], { k: "stunall", p: 1, stun: [1.5, 2, 3], m: 70, n: "Soumission", t: "Tous les ennemis s'inclinent : dégâts et étourdissement." });
   const DOCS = {
     "Premier Docteur": [700, 40, .65, 3, { k: "heal", who: "low", p: 1, n: "Sagesse" }],
     "Neuvième Docteur": [850, 60, .75, 1, { k: "aoeS", p: .9, r: 1, n: "Fantastique !" }],
@@ -317,7 +385,7 @@
     "Douzième Docteur": [2000, 110, .85, 3, { k: "stunall", p: .9, stun: [1.5, 1.5, 1.5], n: "Guitare sonique" }],
   };
   const DOCT = [["Premier Docteur", "Neuvième Docteur"], ["Dixième Docteur", "Onzième Docteur"], ["Douzième Docteur"]];
-  const SETN = { 1: "Set 1", 2: "Set 2", 3: "Set 3", 4: "Set 4", mix: "Sets 1 et 2 mélangés" };
+  const SETN = { 1: "Set 1", 2: "Set 2", 3: "Set 3", 4: "Set 4", 5: "Set 5 (test)", mix: "Sets 1 et 2 mélangés" };
   let SET = SETS[1];
   // monstres neutres : [nom, PV, dégâts, vitesse]
   const MON = { Dodo: [170, 14, .6], Capybara: [230, 18, .6], Loup: [300, 26, .8], Oie: [520, 48, .9], Sanglier: [900, 70, .7], "Ours brun": [1500, 95, .65] };
@@ -497,7 +565,8 @@
   function traitsOf(list, aug) { const seen = new Set(), n = {}; list.forEach(x => { if (!UN[x.n]) return; (x.it || []).forEach(id => { const I = ITEM[id], d = UN[x.n]; if (I && I.tr && !d.o.includes(I.tr) && d.cl !== I.tr) n[I.tr] = (n[I.tr] || 0) + 1; }); if (seen.has(x.n)) return; seen.add(x.n); const d = UN[x.n]; [...d.o, d.cl].forEach(k => n[k] = (n[k] || 0) + 1); }); if (aug && aug.includes("chats2") && n.chat) n.chat *= 2; if (EVT === "chats" && list.length) n.chat = (n.chat || 0) + 1; return n; }
   const TR3 = { hor: { t: [3, 5, 7, 9], v: [[12], [25], [40], [60]] }, jv: { t: [3, 5, 7, 9], v: [[8], [16], [26], [40]] } };
   let CURT = 0;   // 3 pendant une partie du set 3 (13 unités par univers : paliers 3 / 5 / 7 / 9)
-  const TRof = k => CURT && TR3[k] ? Object.assign({}, TR[k], TR3[k]) : TR[k];
+  const TR5 = { chat: { t: [2, 4] }, jv: TR3.jv, da: { t: [3, 5, 7, 9], v: [[1.5], [3], [5], [8]] }, vid: { t: [3, 5, 7, 9], v: [[1], [2], [3], [5]] }, manga: { t: [3, 5, 7, 9], v: [[3], [6], [9], [13]] } };
+  const TRof = k => { const X = CURT === 5 ? TR5 : CURT ? TR3 : null; return X && X[k] ? Object.assign({}, TR[k], X[k]) : TR[k]; };
   const tier = (k, n) => { let i = -1; TRof(k).t.forEach((t, j) => { if (n >= t) i = j; }); return i; };
 
   /* ---------- simulation de combat ---------- */
@@ -547,6 +616,7 @@
         else if (k === "chant") mem.forEach(u => u.mana += v[0]);
         else if (k === "hist") mine.forEach(u => u.sp += v[0] / 100);
         else if (k === "actx") foes.forEach(u => u.as *= 1 - v[0] / 100);
+        else if (k === "ins") mem.forEach(u => u.luck = v[0] / 100);
       }); });
     [A, B].forEach((T, side) => { const AG = T.aug || []; if (!AG.length) return; S.units.forEach(u => { if (u.side !== side) return;
       if (AG.includes("muscu")) u.amp += .12; if (AG.includes("blindage")) { u.armor += 20; u.mr += 20; } if (AG.includes("cardio")) u.as *= 1.12; if (AG.includes("infirmerie")) u.regen += .01;
@@ -583,6 +653,7 @@
     if (t.hp <= 0) {
       if (t.revive) { t.revive = false; t.hp = t.maxhp * .25; t.stunT = S.t + .8; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "Se relève !" }); }
       else if (t.doudou) { t.doudou = false; t.hp = t.maxhp * .3; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "🧸 Doudou !" }); }
+      else if (t.luck && !t.lucked && (t.lucked = 1) && S.rng() < t.luck) { t.hp = t.maxhp * .2; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "🤯 Improbable !" }); }
       else { t.alive = false; t.hp = 0; delete S.grid[t.R + "," + t.C]; S.ev.push({ k: "die", u: t.uid });
         if (S.wc && S.wc[1 - t.side] && !t.sum) S.units.forEach(a => { if (a.alive && a.side !== t.side && a.o && a.o.includes("wc")) a.amp += S.wc[1 - t.side]; });
         if (src) { src.kills++; if (src.owner) src.owner.kills++; if (src.it.ticket && (src.tk || 0) < 2) { src.tk = (src.tk || 0) + 1; S.gold[src.side]++; S.ev.push({ k: "gold", u: src.uid }); } if (src.spell && src.spell.pas === "goldkill" && (src.gk || 0) < 2) { src.gk = (src.gk || 0) + 1; S.gold[src.side]++; S.ev.push({ k: "gold", u: src.uid }); } if (o.reset && src.alive) src.mana = src.maxMana; } }
@@ -699,7 +770,7 @@
   // o : { event, humans: [{ uid, name }], me: index, bots: bool } pour le multijoueur
   function newGame(diff, seed, o) {
     o = o || {}; seed = seed || (Date.now() & 0x7fffffff); if (typeof PREF !== "undefined") PREF.pick = {}; const rng = rng32(seed), names = BOTN.slice().sort(() => rng() - .5), AV = ["👑", "🦊", "🐸", "🐼", "🐙", "🦉", "🐷", "🐯", "🦄"];
-    EVT = o.event && EVENTS[o.event] ? o.event : null; SET = o.set === "mix" ? SETS[1].concat(SETS[2]) : SETS[o.set] || SETS[1]; CURT = o.set === 3 || o.set === 4 ? o.set : 0;
+    EVT = o.event && EVENTS[o.event] ? o.event : null; SET = o.set === "mix" ? SETS[1].concat(SETS[2]) : SETS[o.set] || SETS[1]; CURT = o.set === 3 || o.set === 4 || o.set === 5 ? o.set : 0;
     G = { set: o.set || 1, duo: !!o.duo, teams: [0, 1, 2, 3].map(() => ({ hp: 100 })), diff, seed, rng, event: EVT, stat: { fights: 0, wins: 0 }, ri: 0, phase: "plan", players: [], pool: {}, out: 0, log: [], hist: {}, mp: !!o.humans };
     const H = o.humans || [{ name: "Toi" }]; H.forEach((h, i) => { const p = newPlayer(i, h.name, false); p.uid = h.uid || null; p.av = AV[i]; G.players.push(p); });
     if (!o.humans || o.bots !== false || o.duo) for (let i = H.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.av = AV[i] || "🤖"; G.players.push(p); }
@@ -948,7 +1019,7 @@
       } catch (err) { note(err.message); } };
   }
   const evOpts = sel => `<option value="">Aucun</option><option value="hasard" ${sel === "hasard" ? "selected" : ""}>🎲 Au hasard (toujours un événement)</option><option value="surprise" ${sel === "surprise" ? "selected" : ""}>❓ Surprise (un événement ou aucun)</option>` + Object.keys(EVENTS).map(k => `<option value="${k}" ${sel === k ? "selected" : ""}>${EVENTS[k][0]} ${EVENTS[k][1]}</option>`).join("");
-  const pickSet = v => v === "alea" ? 1 + Math.floor(Math.random() * 4) : ({ 1: 1, 2: 2, 3: 3, 4: 4 })[v] || "mix";
+  const pickSet = v => v === "alea" ? 1 + Math.floor(Math.random() * 4) : ({ 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 })[v] || "mix";
   const pickEvent = v => v === "surprise" && Math.random() < .25 ? null : v === "hasard" || v === "surprise" ? Object.keys(EVENTS)[Math.floor(Math.random() * Object.keys(EVENTS).length)] : EVENTS[v] ? v : null;
   function mpRoom() { MP.sig = null; MP.gid = null; root.innerHTML = `<div class="ar-menu"><h1>⚔️ Salon</h1><div id="ar-room"><p>Connexion…</p></div></div>`;
     root.onclick = async e => { const a = e.target.closest("[data-act]"); if (!a) return;
@@ -971,7 +1042,7 @@
     if (d.status !== "jeu") { if (G && G.mp && G.phase !== "over") { note("La partie a été arrêtée."); stopLoop(); clearInterval(UI.timer); G = null; mpRoom(); return; } if (G) return;
       const sig = JSON.stringify([d.players, d.host]); if (sig === MP.sig) return; MP.sig = sig; const b = root.querySelector("#ar-room"); if (!b) return;
       b.innerHTML = `<div class="ar-box"><h3>Joueurs (${d.players.length}/8)</h3>${d.players.map(p => `<div class="ar-lrow"><b>${esc(API.name(p.u))}${p.u === d.host ? " 👑" : ""}</b><span>${p.on ? "connecté" : "absent"}</span></div>`).join("")}</div>
-        ${MP.host ? `<div class="ar-box"><h3>Réglages</h3><label class="ar-opt">Cartes <select id="ar-mpset"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option><option value="mix">Sets 1 et 2 mélangés</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label><label class="ar-opt">Mode <select id="ar-mpmode"><option value="solo">Chacun pour soi</option><option value="duo">Duo (équipes de 2 dans l'ordre de la liste)</option></select></label><p class="ar-hint">En duo : le 1er et le 2e joueur font équipe, le 3e et le 4e, etc. Un joueur seul reçoit un bot comme coéquipier, et les places libres sont toujours tenues par des bots.</p><label class="ar-opt">Bots sur les places libres <select id="ar-mpbots"><option value="oui">Oui</option><option value="non">Non</option></select></label><label class="ar-opt">Difficulté des bots <select id="ar-mpdiff"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="variable">🎲 Variable (une difficulté par bot)</option></select></label><label class="ar-opt">Événement <select id="ar-mpev">${evOpts("hasard")}</select></label></div>
+        ${MP.host ? `<div class="ar-box"><h3>Réglages</h3><label class="ar-opt">Cartes <select id="ar-mpset"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option>${API.admin ? `<option value="5">Set 5 (65 unités, test admin)</option>` : ""}<option value="mix">Sets 1 et 2 mélangés</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label><label class="ar-opt">Mode <select id="ar-mpmode"><option value="solo">Chacun pour soi</option><option value="duo">Duo (équipes de 2 dans l'ordre de la liste)</option></select></label><p class="ar-hint">En duo : le 1er et le 2e joueur font équipe, le 3e et le 4e, etc. Un joueur seul reçoit un bot comme coéquipier, et les places libres sont toujours tenues par des bots.</p><label class="ar-opt">Bots sur les places libres <select id="ar-mpbots"><option value="oui">Oui</option><option value="non">Non</option></select></label><label class="ar-opt">Difficulté des bots <select id="ar-mpdiff"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="variable">🎲 Variable (une difficulté par bot)</option></select></label><label class="ar-opt">Événement <select id="ar-mpev">${evOpts("hasard")}</select></label></div>
         <div class="ar-row"><button class="ar-b big go" data-act="mpstart">Lancer la partie</button><button class="ar-b" data-act="mpquit">Fermer le salon</button></div>` : `<p>En attente de l'hôte…</p><div class="ar-row"><button class="ar-b" data-act="mpquit">Quitter le salon</button></div>`}`; }
   }
   function mpBegin(s) {
@@ -1067,7 +1138,7 @@
       ${(() => { const sv = loadSave(); if (!sv || sv.mp) return ""; const r = sv.G.ri, st = r < 3 ? 1 : 2 + Math.floor((r - 3) / 7), k = r < 3 ? r + 1 : (r - 3) % 7 + 1; return `<div class="ar-box ar-resume"><h3>Partie en cours</h3><p>${sv.G.duo ? "Duo" : "Solo"} · manche ${st}-${k} · ❤️ ${Math.max(0, sv.G.players[sv.G.mei].hp)}</p><button class="ar-b big go" data-act="resume">▶ Reprendre</button></div>`; })()}
       <div class="ar-box"><h3>Solo contre 7 bots</h3>
         <div class="ar-diff"><span>Difficulté :</span>${[["facile", "Facile"], ["normal", "Normal"], ["difficile", "Difficile"], ["variable", "🎲 Variable"]].map(([k, l]) => `<button class="ar-b ${k === "normal" ? "on" : ""}" data-diff="${k}">${l}</button>`).join("")}</div><p class="ar-hint">Variable : chaque bot a sa propre difficulté, tirée au hasard.</p>
-        <label class="ar-opt">Cartes <select id="ar-set"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option><option value="mix">Sets 1 et 2 mélangés</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label>
+        <label class="ar-opt">Cartes <select id="ar-set"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option>${API.admin ? `<option value="5">Set 5 (65 unités, test admin)</option>` : ""}<option value="mix">Sets 1 et 2 mélangés</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label>
         <label class="ar-opt">Mode <select id="ar-mode"><option value="solo">Chacun pour soi</option><option value="duo">Duo : toi et un bot contre 3 équipes</option></select></label>
         <label class="ar-opt">Événement <select id="ar-ev">${evOpts("")}</select></label>
         <button class="ar-b big go" data-act="start">Jouer en solo</button></div>
@@ -1280,7 +1351,7 @@
   function saveGame() { if (!G || G.phase === "over" || typeof localStorage === "undefined") return; try { const o = Object.assign({}, G, { rng: undefined, me: undefined, fights: undefined, rs: G.rng.a, mei: G.me.id, phase: "plan" }); localStorage.setItem(SAVEK, JSON.stringify({ t: Date.now(), mp: !!G.mp, gid: G.mp ? MP.gid : null, uid: API && API.uid, G: o })); } catch (_) {} }
   function loadSave() { try { const o = JSON.parse(localStorage.getItem(SAVEK) || "null"); return o && o.G && Date.now() - o.t < 864e5 && (!API || !o.uid || o.uid === API.uid) ? o : null; } catch (_) { return null; } }
   function clearSave() { try { localStorage.removeItem(SAVEK); } catch (_) {} }
-  function restore(sv) { G = sv.G; G.rng = rng32(G.rs); G.me = G.players[G.mei]; G.fights = null; G.phase = "plan"; EVT = G.event && EVENTS[G.event] ? G.event : null; SET = G.set === "mix" ? SETS[1].concat(SETS[2]) : SETS[G.set] || SETS[1]; CURT = G.set === 3 || G.set === 4 ? G.set : 0; G.players.forEach(p => { p.choices = p.choices || []; p.aug = p.aug || []; }); UI.sel = UI.info = UI.selItem = null; UI.sim = UI.view = null; build0(); }
+  function restore(sv) { G = sv.G; G.rng = rng32(G.rs); G.me = G.players[G.mei]; G.fights = null; G.phase = "plan"; EVT = G.event && EVENTS[G.event] ? G.event : null; SET = G.set === "mix" ? SETS[1].concat(SETS[2]) : SETS[G.set] || SETS[1]; CURT = G.set === 3 || G.set === 4 || G.set === 5 ? G.set : 0; G.players.forEach(p => { p.choices = p.choices || []; p.aug = p.aug || []; }); UI.sel = UI.info = UI.selItem = null; UI.sim = UI.view = null; build0(); }
   /* ---------- fin de partie : enregistrement, fragments ---------- */
   async function logGame() {
     if (!G || G.logged || !API || !API.rpc) return; G.logged = true; clearSave(); const L = (G.me.place === 1 ? G.me.board : G.lastBoard || []).slice(0, 12).map(x => ({ n: x.n, s: x.star, it: x.it || [], d: Math.round((x.st || {}).d || 0), k: (x.st || {}).k || 0 }));
