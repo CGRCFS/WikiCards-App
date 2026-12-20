@@ -474,10 +474,31 @@
   ITEM.reforge = { id: "reforge", n: "Reforgeur", ic: "🔨", sp: "tool", st: {}, t: "Usage unique. Sur une unité : chacun de ses objets est remplacé par un autre du même type. Sur un objet de ta réserve : il est remplacé.", tip: "Quand le hasard t'a donné le mauvais objet." };
   ITEM.separe = { id: "separe", n: "Séparateur", ic: "✂️", sp: "tool", st: {}, t: "Usage unique. Sur une unité ou sur un objet de ta réserve : les objets fabriqués redeviennent deux composants.", tip: "Pour refaire tes fusions autrement." };
   const SPN = { rad: "radieux", art: "artefact", emb: "emblème", tool: "outil" };
+  /* ---------- TFT+ (règles de test) : spatule, couronne, gants du voleur, artefacts en plus ---------- */
+  const V2 = () => !!(G && G.v2);
+  COMP.spatule = { n: "Spatule", ic: "🥄", st: {}, d: "seule, elle ne fait rien : fusionnée avec un composant, elle donne un emblème" };
+  ITEM.spatule = Object.assign({ id: "spatule" }, COMP.spatule);
+  ITEM.couronne2 = { id: "couronne2", n: "Couronne du stratège", ic: "🎓", mk: ["spatule", "spatule"], st: {}, t: "Sur une unité du plateau : tu peux poser une unité de plus.", tip: "Sur une unité solide qui reste toujours sur le plateau." };
+  ITEM.voleur = { id: "voleur", n: "Gants du voleur", ic: "🧤", mk: ["de", "spatule"], st: {}, t: "À chaque combat, le porteur reçoit deux objets complets au hasard.", tip: "Tôt dans la partie, sur une unité qui n'a pas d'objets." };
+  FUS["spatule+spatule"] = "couronne2"; FUS["de+spatule"] = "voleur";
+  [["hache", "ass"], ["briquet", "tir"], ["usb", "mag"], ["airpods", "sou"], ["savon", "col"], ["scotch", "str"], ["pain", "bag"]].forEach(([c, k]) => FUS[[c, "spatule"].sort().join("+")] = EMB(k));
+  const ARTK2 = [];
+  const ARTI2 = (id, n, ic, st, t, tip, fx) => { ITEM[id] = { id, n, ic, sp: "art", st, t, tip, fx: fx || {} }; ARTK2.push(id); };
+  ARTI2("gants", "Gants de boxe", "🥊", { ad: .25 }, "Une attaque sur quatre étourdit la cible 0,6 s.", "Bagarreurs et Assassins qui frappent vite.");
+  ARTI2("caddie", "Caddie", "🛒", { hp: 150 }, "+1 or à chaque combat gagné.", "Dès que tu l'as : l'or s'accumule.");
+  ARTI2("statuette", "Statuette maudite", "🗿", { ar: 30, mr: 30 }, "Les ennemis à 2 cases ou moins attaquent 20 % moins vite.", "Un Colosse au milieu de la mêlée.");
+  ARTI2("boulet", "Boulet", "⛓️", { hp: 800, as: -.2 }, "Énormément de PV, mais attaque 20 % moins vite.", "Le Colosse de première ligne.");
+  ARTI2("aimant", "Aimant à mana", "🧲", { as: .15 }, "Chaque attaque vole 10 mana à la cible.", "Contre les équipes qui misent sur leurs sorts.");
+  ARTI2("parchemin", "Parchemin de soins", "📜", { sp: .2, mana: 15 }, "Chaque sort soigne toute l'équipe de 5 % de ses PV max.", "Une unité qui lance souvent.");
+  ARTI2("pomme", "Pomme d'or", "🍏", { hp: 300 }, "Sous 50 % de PV, régénère 3 % de ses PV max par seconde.", "N'importe quelle unité de mêlée.");
+  ARTI2("masque", "Masque de théâtre", "🎭", { sp: .15, ad: .15 }, "Les alliés adjacents infligent 15 % de dégâts en plus.", "Au milieu de tes porteurs.");
+  ARTI2("fusee", "Fusée", "🚀", { crit: .2, ad: .15 }, "Au début du combat, saute sur la ligne arrière ennemie.", "N'importe quelle unité qui frappe fort.");
+  ARTI2("miroir", "Miroir de poche", "🪞", { mr: 40 }, "Inciblable pendant les 3 premières secondes du combat.", "Ton porteur fragile.");
+  const ARTS = () => V2() ? ARTK.concat(ARTK2) : ARTK;
   const shuf = (L, R) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L; };
   const setTraits = () => { const s = new Set(); SET.forEach(n => [...UN[n].o, UN[n].cl].forEach(k => s.add(k))); return [...s]; };
   // un autre objet du même type (reforgeur)
-  const reroll1 = (id, R) => { const pool = (isComp(id) ? CK : SP(id) === "rad" ? BASEK.map(k => "r_" + k) : SP(id) === "art" ? ARTK : SP(id) === "emb" ? setTraits().map(EMB) : SP(id) ? [id] : BASEK).filter(k => k !== id); return pool.length ? pool[Math.floor(R() * pool.length)] : id; };
+  const reroll1 = (id, R) => { const pool = (isComp(id) ? CK : SP(id) === "rad" ? BASEK.map(k => "r_" + k) : SP(id) === "art" ? ARTS() : SP(id) === "emb" ? setTraits().map(EMB) : SP(id) ? [id] : BASEK).filter(k => k !== id); return pool.length ? pool[Math.floor(R() * pool.length)] : id; };
   const split1 = id => ITEM[id] && ITEM[id].mk ? ITEM[id].mk.slice() : [id];
   // pose un objet sur une unité : deux composants fusionnent ; 3 objets max
   function equip(x, id) {
@@ -487,18 +508,18 @@
     if (isComp(id)) { const j = x.it.findIndex(isComp); if (j >= 0) { const f = FUS[[x.it[j], id].sort().join("+")]; x.it[j] = f; return f; } }
     if (x.it.length >= 3) return null; x.it.push(id); return id;
   }
-  function giveItems(p, nc, nf) { const got = []; for (let i = 0; i < nc; i++) got.push(CK[Math.floor(G.rng() * CK.length)]); const FK = BASEK; for (let i = 0; i < nf; i++) got.push(FK[Math.floor(G.rng() * FK.length)]); p.items.push(...got); return got; }
+  function giveItems(p, nc, nf) { const got = []; for (let i = 0; i < nc; i++) got.push(V2() && G.rng() < .08 ? "spatule" : CK[Math.floor(G.rng() * CK.length)]); const FK = BASEK; for (let i = 0; i < nf; i++) got.push(FK[Math.floor(G.rng() * FK.length)]); p.items.push(...got); return got; }
   // butin du joueur : une enclume (un objet au choix parmi quatre), le reste au hasard (les bots prennent tout au hasard)
   function loot(p, nc, nf) {
     if (p !== G.me || p.bot) return giveItems(p, nc, nf);
     if (nf > 0) { p.choices.push({ t: "loot", kind: "obj", opts: shuf(BASEK, G.rng).slice(0, 4) }); return giveItems(p, nc, nf - 1); }
-    if (nc > 0) { p.choices.push({ t: "loot", kind: "comp", opts: shuf(CK, G.rng).slice(0, 4) }); return giveItems(p, nc - 1, 0); }
+    if (nc > 0) { p.choices.push({ t: "loot", kind: "comp", opts: V2() && G.rng() < .35 ? shuf(CK, G.rng).slice(0, 3).concat("spatule") : shuf(CK, G.rng).slice(0, 4) }); return giveItems(p, nc - 1, 0); }
     return [];
   }
   // enclume spéciale après un boss : emblèmes (acte 2), artefacts (acte 3), objets radieux (ensuite) ; une enclume de secours si on perd
   function bossAnvil(p, st, won) {
     const kind = !won ? "outil" : st <= 2 ? "emb" : st === 3 ? "art" : "rad";
-    const opts = kind === "outil" ? ["reforge", "separe"].concat(shuf(CK, G.rng).slice(0, 2)) : kind === "emb" ? shuf(setTraits().map(EMB), G.rng).slice(0, 4) : kind === "art" ? shuf(ARTK, G.rng).slice(0, 4) : shuf(BASEK, G.rng).slice(0, 4).map(k => "r_" + k);
+    const opts = kind === "outil" ? ["reforge", "separe"].concat(shuf(CK, G.rng).slice(0, 2)) : kind === "emb" ? shuf(setTraits().map(EMB), G.rng).slice(0, 4) : kind === "art" ? shuf(ARTS(), G.rng).slice(0, 4) : shuf(BASEK, G.rng).slice(0, 4).map(k => "r_" + k);
     if (p === G.me && !p.bot) p.choices.push({ t: "loot", kind, opts }); else if (won) p.items.push(opts[0]);
     return kind;
   }
@@ -553,10 +574,43 @@
     composants: ["🧰", "Boîte à outils", "Tu reçois 2 composants tout de suite."],
     niveau: ["📚", "Révisions", "Tu reçois 8 XP tout de suite."],
   };
+  // TFT+ : améliorations en trois paliers (argent à 2-1, or à 3-2, prismatiques à 4-2)
+  Object.assign(AUG, {
+    parpaing: ["🧱", "Parpaings", "Tes unités de première ligne gagnent 150 PV."],
+    lunettes: ["👓", "Lunettes de vue", "Tes unités de deuxième ligne attaquent 15 % plus vite."],
+    secours: ["⛑️", "Premiers secours", "Après 6 s de combat, toute ton équipe récupère 15 % de ses PV max."],
+    cartebleue: ["💳", "Carte bleue", "Ta première relance de boutique à chaque manche est gratuite."],
+    spatule: ["🥄", "Spatule", "Tu reçois une Spatule : fusionnée avec un composant, elle donne un emblème."],
+    consolation: ["🍫", "Lot de consolation", "Tu gagnes 2 or de plus à chaque défaite."],
+    doublemise: ["🎰", "Double mise", "Les intérêts montent jusqu'à 7 or par manche au lieu de 5."],
+    renfort: ["📦", "Renforts", "Tu reçois une unité à 3 or au hasard et 2 or."],
+    sangfroid: ["🧊", "Sang-froid", "Toute ton équipe gagne 15 % de chance de critique et 20 % de dégâts critiques."],
+    lavelinge: ["🧺", "Machine à laver", "Tu reçois un Reforgeur, un Séparateur et 2 composants."],
+    gardecorps: ["🕴️", "Garde du corps", "Ton unité qui a le plus de PV en gagne 500."],
+    echo: ["🔁", "Écho", "Chaque sort a 20 % de chances d'être relancé à moitié de sa puissance."],
+    couronne: ["👑", "Couronne", "Tu peux poser une unité de plus sur le plateau et tu reçois 1 composant."],
+    trouvaille: ["🏺", "Trouvaille", "Tu reçois un artefact au hasard."],
+    jackpot: ["💰", "Jackpot", "Tu reçois 25 or tout de suite."],
+    montante: ["🌠", "Étoile montante", "Ton unité la plus chère à ★ passe à ★★."],
+    titan: ["🗿", "Titans", "Toute ton équipe a 25 % de PV en plus."],
+  });
+  const V2T = { catch: "toutes les 4 s, chaque catcheur fait une prise qui étourdit sa cible (0,5 s, plus long aux paliers suivants).", pol: "quand un allié tombe, toute l'équipe reçoit un bouclier (60 / 120 / 200).",
+    hor: "leurs attaques achèvent les ennemis sous 12 / 18 / 25 / 33 % de PV (sauf les boss).", manga: "au premier sort, Éveil : +20 à 70 % de dégâts et +15 à 45 % de vitesse d'attaque.", jv: "vie bonus : chaque unité Jeux vidéo se relève une fois avec 25 à 65 % de ses PV.",
+    meme: "viral : toutes les 5 attaques sur une même cible, elle subit une explosion magique.", da: "gag : sous 50 % de PV, l'unité devient inciblable 1 s et se soigne.", hero: "héroïque : sous 40 % de PV, bouclier de 20 à 45 % des PV max.",
+    vid: "abonnés : chaque élimination donne +5 à 16 % de dégâts jusqu'à la fin du combat.", chat: "un Chat survit une fois à un coup fatal (1 PV, inciblable 0,8 s).", col: "rempart : sous 50 % de PV, bouclier de 20 / 30 / 40 % des PV max.",
+    bag: "+8 % de PV max par palier en plus.", ass: "chaque coup critique rend 8 / 12 / 16 mana.", tir: "une attaque sur trois rebondit sur un deuxième ennemi.", mag: "écho : 20 / 35 / 50 % de chances de relancer le sort à moitié de sa puissance.",
+    sou: "chaque sort soigne aussi l'allié le plus blessé.", str: "1re et 2e rangées : armure et résistance (+20 à 50) ; rangées arrière : +10 à 28 % de dégâts." };
+  const AUGT = { muscu: 1, blindage: 1, cardio: 1, mana: 1, rente: 1, tirelire: 1, composants: 1, niveau: 1, chats2: 1, parpaing: 1, lunettes: 1, secours: 1, cartebleue: 1, spatule: 1, consolation: 1,
+    infirmerie: 2, vampire: 2, tueur: 2, doublemise: 2, renfort: 2, sangfroid: 2, lavelinge: 2, gardecorps: 2, echo: 2, place: 3, couronne: 3, trouvaille: 3, jackpot: 3, montante: 3, titan: 3 };
+  const AUG1 = ["muscu", "blindage", "cardio", "infirmerie", "vampire", "mana", "tueur", "chats2", "place", "rente", "tirelire", "composants", "niveau"];   // règles classiques
+  const AUGTN = ["", "🥈 Argent", "🥇 Or", "💎 Prismatique"];
   const AUGR = [3, 11, 18];   // manches où l'on choisit une amélioration (2-1, 3-2, 4-2)
-  const cap = p => p.lvl + ((p.aug || []).includes("place") ? 1 : 0);
-  function takeAug(p, id) { p.aug = p.aug || []; if (!AUG[id] || p.aug.includes(id)) return; p.aug.push(id); if (id === "tirelire") p.gold += 10; else if (id === "composants") giveItems(p, 2, 0); else if (id === "niveau") addXp(p, 8); }
-  const augOpts = (p, R) => { const L = Object.keys(AUG).filter(k => !(p.aug || []).includes(k)); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L.slice(0, 3); };
+  const cap = p => p.lvl + ((p.aug || []).includes("place") ? 1 : 0) + ((p.aug || []).includes("couronne") ? 1 : 0) + p.board.filter(x => (x.it || []).includes("couronne2")).length;
+  function takeAug(p, id) { p.aug = p.aug || []; if (!AUG[id] || p.aug.includes(id)) return; p.aug.push(id); if (id === "tirelire") p.gold += 10; else if (id === "composants") giveItems(p, 2, 0); else if (id === "niveau") addXp(p, 8);
+    else if (id === "spatule") p.items.push("spatule"); else if (id === "renfort") { const L = SET.filter(n => UN[n].c === 3 && G.pool[n] > 0), n = L[Math.floor(G.rng() * L.length)], i = p.bench.indexOf(null); p.gold += 2; if (n && i >= 0) { G.pool[n]--; p.bench[i] = { n, star: 1 }; merge(p); } }
+    else if (id === "lavelinge") { p.items.push("reforge", "separe"); giveItems(p, 2, 0); } else if (id === "couronne") giveItems(p, 1, 0); else if (id === "trouvaille") p.items.push(ARTS()[Math.floor(G.rng() * ARTS().length)]); else if (id === "jackpot") p.gold += 25;
+    else if (id === "montante") { const x = owned(p).filter(y => y.star === 1).sort((a, b) => UN[b.n].c - UN[a.n].c)[0]; if (x) x.star = 2; } }
+  const augOpts = (p, R) => { const ti = Math.min(3, (p.aug || []).length + 1), L = (V2() ? Object.keys(AUG).filter(k => AUGT[k] === ti) : AUG1).filter(k => !(p.aug || []).includes(k)); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = L[i]; L[i] = L[j]; L[j] = t; } return L.slice(0, 3); };
 
   /* ---------- outils ---------- */
   const rng32 = a => { const f = () => { let x = f.a | 0; x = x + 0x6D2B79F5 | 0; f.a = x; let t = Math.imul(x ^ x >>> 15, 1 | x); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.a = a | 0; return f; };
@@ -582,10 +636,12 @@
     if (EVT === "lune") u.as *= 1.25; if (EVT === "geants") u.maxhp *= 1.5;
     if (u.spell && u.spell.k === "tardis") { u.still = true; u.manaS = 12; u.mana = 45; u.ad = 0; }
     u.items = (x.it || []).slice(); u.it = {};
+    if (u.items.includes("voleur")) { u.items = u.items.filter(i => i !== "voleur"); for (let k = 0; k < 2; k++) u.items.push(BASEK[Math.floor(S.rng() * BASEK.length)]); u.it.voleur = 1; }
     u.items.forEach(id => { const I = ITEM[id], st = I.st, fx = I.fx; u.it[I.base || id] = 1; if (I.sp === "rad") u.amp += .1; if (fx) { if (fx.manaAtk) u.manaAtk += fx.manaAtk; if (fx.dodge) u.dodge += fx.dodge; if (fx.red) u.red += fx.red; if (fx.ls) u.ls += fx.ls; if (fx.range) u.range += fx.range; if (fx.amp) u.amp += fx.amp; }
       if (I.tr && u.o && !u.o.includes(I.tr) && u.cl !== I.tr) u.o = u.o.concat(I.tr); if (st.ad) u.ad *= 1 + st.ad; if (st.as) u.as *= 1 + st.as; if (st.sp) u.sp += st.sp; if (st.mana) u.mana += st.mana; if (st.ar) u.armor += st.ar; if (st.mr) u.mr += st.mr; if (st.hp) u.maxhp += st.hp; if (st.crit) u.critC += st.crit; });
     const I = u.it; if (I.opinel) u.pen = .3; if (I.tournevis) u.ls += .15; if (I.pelle) u.manaAtk += 6; if (I.ciseaux) u.critD += .35; if (I.ventilo) u.range += 1; if (I.elastique) u.dodge += .2; if (I.gourde) u.regen += .02;
     if (I.calculatrice) u.sp += .35; if (I.wd40) u.red += .15; if (I.raclette) u.maxhp += 300; if (I.des) u.critC += .15; if (I.doudou) u.doudou = true; if (I.banane) u.banT = 4;
+    if (I.miroir) u.untargT = 3; if (I.fusee) u.leapy = 1;
     u.R = side ? 3 - x.r : 4 + x.r; u.C = side ? 6 - x.c : x.c;
     return u;
   }
@@ -625,8 +681,20 @@
       if (AG.includes("vampire")) u.ls += .08; if (AG.includes("mana")) u.mana += 20; if (AG.includes("tueur")) u.vsMon = 1; }); });
     S.units.forEach(u => { const I = u.it; if (I.parapluie) u.shield += u.maxhp * .25; if (I.bulle) u.shield += 300; if (u.maxMana) u.mana = Math.min(u.maxMana - 1, u.mana);
       if (I.enceinte || I.soutif) S.units.forEach(a => { if (a !== u && a.side === u.side && dist(a, u) <= 1) { if (I.enceinte && a.maxMana) { a.mana = Math.min(a.maxMana - 1, a.mana + 15); u.mn += 15; } if (I.soutif) { a.armor += 20; a.mr += 20; } } }); });
+    if (V2()) [A, B].forEach((T, side) => { const cnt = traitsOf(T.units, T.aug), tv = {}, AG = T.aug || []; Object.keys(cnt).forEach(k => { const ti = tier(k, cnt[k]); if (ti >= 0) tv[k] = ti; });
+      if (tv.pol != null) { S.polSh = S.polSh || [0, 0]; S.polSh[side] = [60, 120, 200, 300][tv.pol]; }
+      const mine = S.units.filter(u => u.side === side && !u.mon), front = u => side ? u.R >= 2 : u.R <= 5;
+      mine.forEach(u => { const has = k => tv[k] != null && u.o && (u.o.includes(k) || u.cl === k); u.v2 = {};
+        ["catch", "hor", "manga", "jv", "meme", "da", "hero", "vid", "chat", "col", "ass", "tir", "mag", "sou"].forEach(k => { if (has(k)) u.v2[k] = tv[k]; });
+        if (has("bag")) u.maxhp *= 1 + .08 * (tv.bag + 1);
+        if (tv.str != null) { if (front(u)) { u.armor += [20, 35, 50][tv.str]; u.mr += [20, 35, 50][tv.str]; } else u.amp += [.1, .18, .28][tv.str]; }
+        if (AG.includes("parpaing") && front(u)) u.maxhp += 150; if (AG.includes("lunettes") && !front(u)) u.as *= 1.15;
+        if (AG.includes("sangfroid")) { u.critC += .15; u.critD += .2; } if (AG.includes("titan")) u.maxhp *= 1.25; if (AG.includes("echo")) u.echoC = .2; });
+      if (AG.includes("gardecorps") && mine.length) mine.slice().sort((a, b) => b.maxhp - a.maxhp)[0].maxhp += 500;
+      if (AG.includes("secours")) S.delayed.push({ t: 6, fn: () => S.units.forEach(u => { if (u.alive && u.side === side) heal(S, u, u.maxhp * .15); }) });
+      mine.forEach(u => { if (u.it.caddie) S.goldWin[side] += 1; if (u.it.masque) mine.forEach(a => { if (a !== u && dist(a, u) <= 1) a.amp += .15; }); }); });
     S.units.forEach(u => { u.hp = u.maxhp; if (u.spell && u.spell.pas === "revive") u.revive = true; if (u.spell && u.spell.pas === "goldwin") S.goldWin[u.side] += 2; });
-    S.exti = [0, 1].map(sd => S.units.some(u => u.side === sd && u.it.extincteur));
+    S.exti = [0, 1].map(sd => S.units.some(u => u.side === sd && u.it.extincteur)); S.stat = [0, 1].map(sd => S.units.some(u => u.side === sd && u.it.statuette));
     S.units.forEach(u => { if (u.cl === "ass" && !u.mon) u.waitT = .55; });   // les assassins bondissent juste après le début du combat
     return S;
   }
@@ -648,15 +716,20 @@
     let res = Math.max(0, type === "p" ? t.armor + bsum(S, t, "armor") : type === "m" ? t.mr + bsum(S, t, "armor") : 0); if (type === "p" && src && src.pen) res *= 1 - src.pen;
     amt *= 100 / (100 + res); if (type === "m" && t.it.bouchons) amt *= .7; if (o.atk && t.it.couvercle) amt = Math.max(amt * .3, amt - 15); amt *= 1 - Math.min(.6, t.red); if (t.vulnT > S.t) amt *= 1 + t.vuln;
     let left = amt; if (t.shield > 0) { const a = Math.min(t.shield, left); t.shield -= a; left -= a; if (t.shBy) t.shBy.prot += a; }
-    t.hp -= left; t.taken += amt; if (src) (src.owner || src).dealt += amt; if (!o.dot) { S.ev.push({ k: "dmg", u: t.uid, v: Math.round(amt), c: o.crit ? 1 : 0, m: type === "m" ? 1 : 0 }); if (t.maxMana) t.mana = Math.min(t.maxMana, t.mana + Math.min(12, amt * .04) + (t.it.bouillotte ? 5 : 0));
+    t.hp -= left; t.taken += amt;
+    if (t.v2 && t.v2.da != null && !t.daD && t.hp > 0 && t.hp < t.maxhp * .5) { t.daD = 1; t.untargT = S.t + 1; heal(S, t, t.maxhp * [.1, .15, .22, .3][t.v2.da]); S.ev.push({ k: "cast", u: t.uid, n: "📺 Gag !" }); } if (src) (src.owner || src).dealt += amt; if (!o.dot) { S.ev.push({ k: "dmg", u: t.uid, v: Math.round(amt), c: o.crit ? 1 : 0, m: type === "m" ? 1 : 0 }); if (t.maxMana) t.mana = Math.min(t.maxMana, t.mana + Math.min(12, amt * .04) + (t.it.bouillotte ? 5 : 0));
       if (src && src.it.allumette) { t.burnT = S.t + 4; t.burnBy = src; } if (src && src.it.fourchette && o.atk) t.ahT = S.t + 4; if (o.atk && t.it.cactus && src && src.alive) dmg(S, t, src, amt * .25, "m", { dot: 1 }); }
     if (src && src.alive && src.ls) heal(S, src, amt * src.ls, true);
     if (t.spell && t.spell.pas === "enrage" && !t.enraged) { t.enraged = true; t.buffs.push({ s: "as", v: .45, until: 999 }, { s: "ad", v: .2, until: 999 }); S.ev.push({ k: "cast", u: t.uid, n: "Rage" }); }
     if (t.hp <= 0) {
       if (t.revive) { t.revive = false; t.hp = t.maxhp * .25; t.stunT = S.t + .8; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "Se relève !" }); }
       else if (t.doudou) { t.doudou = false; t.hp = t.maxhp * .3; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "🧸 Doudou !" }); }
+      else if (t.v2 && t.v2.jv != null && !t.jvR) { t.jvR = 1; t.hp = t.maxhp * [.25, .35, .5, .65][t.v2.jv]; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "🎮 Vie bonus !" }); }
+      else if (t.v2 && t.v2.chat != null && !t.catR) { t.catR = 1; t.hp = 1; t.untargT = S.t + .8; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "🐈 Sur ses pattes !" }); }
       else if (t.luck && !t.lucked && (t.lucked = 1) && S.rng() < t.luck) { t.hp = t.maxhp * .2; t.dots = []; t.burnT = 0; S.ev.push({ k: "cast", u: t.uid, n: "🤯 Improbable !" }); }
       else { t.alive = false; t.hp = 0; delete S.grid[t.R + "," + t.C]; S.ev.push({ k: "die", u: t.uid });
+        if (S.polSh && S.polSh[t.side] && !t.sum) S.units.forEach(a => { if (a.alive && a.side === t.side) addSh(a, S.polSh[t.side], a); });
+        if (src && src.v2 && src.v2.vid != null) src.amp += [.05, .08, .12, .16][src.v2.vid];
         if (S.wc && S.wc[1 - t.side] && !t.sum) S.units.forEach(a => { if (a.alive && a.side !== t.side && a.o && a.o.includes("wc")) a.amp += S.wc[1 - t.side]; });
         if (src) { src.kills++; if (src.owner) src.owner.kills++; if (src.it.ticket && (src.tk || 0) < 2) { src.tk = (src.tk || 0) + 1; S.gold[src.side]++; S.ev.push({ k: "gold", u: src.uid }); } if (src.spell && src.spell.pas === "goldkill" && (src.gk || 0) < 2) { src.gk = (src.gk || 0) + 1; S.gold[src.side]++; S.ev.push({ k: "gold", u: src.uid }); } if (o.reset && src.alive) src.mana = src.maxMana; } }
     }
@@ -682,6 +755,9 @@
   function cast(S, u) {
     const sp = u.spell, foes = foesOf(S, u).filter(e => targetable(S, e)), allies = alliesOf(S, u);
     S.ev.push({ k: "cast", u: u.uid, n: sp.n }); u.atkCd = Math.max(u.atkCd, .35); u.casts++;
+    if (u.v2 && u.v2.manga != null && !u.awk) { u.awk = 1; u.ad *= 1 + [.2, .35, .5, .7][u.v2.manga]; u.as *= 1 + [.15, .25, .35, .45][u.v2.manga]; S.ev.push({ k: "cast", u: u.uid, n: "🍥 Éveil !" }); }
+    if (u.v2 && u.v2.sou != null) { const a = allies.slice().sort((x, y) => x.hp / x.maxhp - y.hp / y.maxhp)[0]; if (a) heal(S, a, [80, 140, 200][u.v2.sou] * u.sp, false, u); }
+    if (u.it.parchemin) allies.forEach(a => heal(S, a, a.maxhp * .05, true, u));
     if (!foes.length && !["heal", "shield", "buff", "mana", "summon", "transform", "dodge", "tardis"].includes(sp.k)) return;
     let t = u.tgt && targetable(S, u.tgt) ? u.tgt : foes.slice().sort((a, b) => dist(u, a) - dist(u, b))[0];
     const far = () => foes.slice().sort((a, b) => dist(u, b) - dist(u, a))[0], low = () => foes.slice().sort((a, b) => a.hp - b.hp)[0];
@@ -720,7 +796,7 @@
       case "boom": addSh(u, SD(u, sp.sh), u); S.delayed.push({ t: S.t + 3, fn: () => { if (!u.alive) return; within(S, foesOf(S, u), u.R, u.C, sp.r).forEach(e => dmg(S, u, e, SD(u, sp.p), "m")); S.ev.push({ k: "zone", R: u.R, C: u.C, r: sp.r, side: u.side }); } }); break;
     }
   }
-  function leap(S) { S.leapt = true; S.units.filter(u => u.alive && u.cl === "ass" && !u.mon && !u.sum).forEach(u => { const foes = S.units.filter(e => e.alive && e.side !== u.side); if (!foes.length) return;
+  function leap(S) { S.leapt = true; S.units.filter(u => u.alive && (u.cl === "ass" || u.leapy) && !u.mon && !u.sum).forEach(u => { const foes = S.units.filter(e => e.alive && e.side !== u.side); if (!foes.length) return;
       const back = foes.slice().sort((a, b) => (u.side ? b.R - a.R : a.R - b.R) || Math.abs(a.C - u.C) - Math.abs(b.C - u.C))[0], f = freeNear(S, back.R + (u.side ? 1 : -1), back.C, back); if (f) { place(S, u, f[0], f[1]); u.tgt = back; u.waitT = S.t + .5; S.ev.push({ k: "leap", u: u.uid }); } }); }
   function step(S) {
     S.t += DT; if (!S.leapt && S.t >= .35) leap(S);
@@ -728,12 +804,18 @@
     for (let i = 0; i < S.units.length; i++) { const u = S.units[i]; if (!u.alive) continue;
       if (u.dots.length) { for (const d of u.dots) if (d.until > S.t && u.alive) dmg(S, d.src, u, d.dps * DT, "m", { dot: 1 }); u.dots = u.dots.filter(d => d.until > S.t); if (!u.alive) continue; }
       if (u.regen) heal(S, u, u.maxhp * u.regen * DT, true);
+      if (u.v2) { const V = u.v2;
+        if (V.catch != null && S.t >= (u.catT || 4)) { u.catT = S.t + 4; const t = u.tgt; if (t && t.alive && dist(u, t) <= u.range && !t.it.tippex) { t.stunT = Math.max(t.stunT, S.t + (.5 + .25 * V.catch) * (t.boss ? .4 : 1)); S.ev.push({ k: "cast", u: u.uid, n: "🤼 Prise !" }); } }
+        if (V.col != null && !u.colD && u.hp < u.maxhp * .5) { u.colD = 1; addSh(u, u.maxhp * [.2, .3, .4][V.col], u); S.ev.push({ k: "cast", u: u.uid, n: "🛡️ Rempart" }); }
+        if (V.hero != null && !u.heroD && u.hp < u.maxhp * .4) { u.heroD = 1; addSh(u, u.maxhp * [.2, .3, .45][V.hero], u); S.ev.push({ k: "cast", u: u.uid, n: "🦸 Héroïque !" }); } }
+      if (u.it.pomme && u.hp < u.maxhp * .5) heal(S, u, u.maxhp * .03 * DT, true);
       if (u.burnT > S.t) { dmg(S, u.burnBy, u, Math.min(u.maxhp * .02, 90) * DT, "t", { dot: 1 }); if (!u.alive) continue; }
       if (u.banT && S.t >= u.banT) { u.banT = S.t + 4; const a = alliesOf(S, u).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0]; if (a) heal(S, a, 120 * u.sp * SSTAR[u.star - 1], false, u); }
       u.atkCd -= DT; u.moveCd -= DT;
       if (u.manaS && u.maxMana) u.mana = Math.min(u.maxMana, u.mana + u.manaS * DT);
       if (u.stunT > S.t || u.waitT > S.t) continue;
       if (u.spell && u.maxMana && u.mana >= u.maxMana) { u.mana = u.it.telecommande ? 20 : 0; cast(S, u);
+        { const ec = Math.max(u.echoC || 0, u.v2 && u.v2.mag != null ? [.2, .35, .5][u.v2.mag] : 0); if (ec && !u.echo && S.rng() < ec) S.delayed.push({ t: S.t + .4, fn: () => { if (!u.alive) return; const sv = u.sp; u.sp *= .5; u.echo = 1; cast(S, u); u.echo = 0; u.sp = sv; S.ev.push({ k: "cast", u: u.uid, n: "✨ Écho" }); } }); }
         if (u.it.chargeur && (u.chg || 0) < 5) { u.chg = (u.chg || 0) + 1; u.as *= 1.2; } if (u.it.thermos) heal(S, u, u.maxhp * .1); if (u.it.cartes) u.amp += .1; continue; }
       let t = u.tgt; const foes = foesOf(S, u).filter(e => targetable(S, e));
       if (u.taunt && u.taunt.until > S.t && u.taunt.by.alive) t = u.taunt.by;
@@ -752,6 +834,7 @@
   }
   function attack(S, u, t) {
     let asv = u.as * (1 + bsum(S, u, "as")); if (S.exti[1 - u.side]) for (const e of S.units) if (e.alive && e.side !== u.side && e.it.extincteur && dist(e, u) <= 1) { asv *= .75; break; }
+    if (S.stat && S.stat[1 - u.side]) for (const e of S.units) if (e.alive && e.side !== u.side && e.it.statuette && dist(e, u) <= 2) { asv *= .8; break; }
     u.atkCd = 1 / Math.min(3.5, Math.max(.2, asv));
     S.ev.push({ k: u.range > 1 ? "shot" : "atk", a: u.uid, b: t.uid });
     if (t.dodgeT > S.t || S.rng() < t.dodge) { S.ev.push({ k: "miss", u: t.uid }); return; }
@@ -762,6 +845,14 @@
     if (u.it.lancepierre && t.alive && S.rng() < .25) dmg(S, u, t, a, "p", { crit, atk: 1 });
     if (u.it.poele) for (const e of S.units) if (e.alive && e !== t && e.side === t.side && dist(e, t) <= 1) dmg(S, u, e, a * .25, "p");
     if (u.it.spinner && (u.spn || 0) < 15) { u.spn = (u.spn || 0) + 1; u.as *= 1.04; }
+    u.nat = (u.nat || 0) + 1;
+    if (u.it.gants && u.nat % 4 === 0 && t.alive && !t.it.tippex) t.stunT = Math.max(t.stunT, S.t + .6 * (t.boss ? .4 : 1));
+    if (u.it.aimant && t.maxMana && u.maxMana) { const m = Math.min(10, t.mana); t.mana -= m; u.mana = Math.min(u.maxMana, u.mana + m); }
+    if (u.v2) { const V = u.v2;
+      if (V.meme != null && t.alive) { t.mm = (t.mm || 0) + 1; if (t.mm >= 5) { t.mm = 0; dmg(S, u, t, [120, 220, 350, 500][V.meme] * SSTAR[u.star - 1], "m"); S.ev.push({ k: "cast", u: u.uid, n: "😹 Viral !" }); } }
+      if (V.hor != null && t.alive && !t.boss && t.hp < t.maxhp * [.12, .18, .25, .33][V.hor]) { dmg(S, u, t, t.hp + t.shield + 1, "t"); S.ev.push({ k: "cast", u: u.uid, n: "👻 Terreur" }); }
+      if (V.ass != null && crit && u.maxMana) u.mana = Math.min(u.maxMana, u.mana + [8, 12, 16][V.ass]);
+      if (V.tir != null && u.nat % 3 === 0) { const o = S.units.filter(e => e.alive && e !== t && e.side !== u.side && targetable(S, e)).sort((x, y) => dist(t, x) - dist(t, y))[0]; if (o) dmg(S, u, o, a * [.5, .7, 1][V.tir], "p", { atk: 1 }); } }
     if (u.maxMana) u.mana = Math.min(u.maxMana, u.mana + 10 + u.manaAtk);
   }
   function simRun(A, B, seed) { const S = simInit(A, B, seed); let n = 0; while (!S.over && n++ < 1000) { step(S); S.ev.length = 0; } return S; }
@@ -773,7 +864,7 @@
   function newGame(diff, seed, o) {
     o = o || {}; seed = seed || (Date.now() & 0x7fffffff); if (typeof PREF !== "undefined") PREF.pick = {}; const rng = rng32(seed), names = BOTN.slice().sort(() => rng() - .5), AV = ["👑", "🦊", "🐸", "🐼", "🐙", "🦉", "🐷", "🐯", "🦄"];
     EVT = o.event && EVENTS[o.event] ? o.event : null; SET = o.set === "tous" ? ALLSETS() : o.set === "mix" ? SETS[1].concat(SETS[2]) : SETS[o.set] || SETS[1]; CURT = o.set === 3 || o.set === 4 || o.set === 5 ? o.set : 0;
-    G = { set: o.set || 1, duo: !!o.duo, teams: [0, 1, 2, 3].map(() => ({ hp: 100 })), diff, seed, rng, event: EVT, stat: { fights: 0, wins: 0 }, ri: 0, phase: "plan", players: [], pool: {}, out: 0, log: [], hist: {}, mp: !!o.humans };
+    G = { v2: !!o.v2, set: o.set || 1, duo: !!o.duo, teams: [0, 1, 2, 3].map(() => ({ hp: 100 })), diff, seed, rng, event: EVT, stat: { fights: 0, wins: 0 }, ri: 0, phase: "plan", players: [], pool: {}, out: 0, log: [], hist: {}, mp: !!o.humans };
     const H = o.humans || [{ name: "Toi" }]; H.forEach((h, i) => { const p = newPlayer(i, h.name, false); p.uid = h.uid || null; p.av = AV[i]; G.players.push(p); });
     if (!o.humans || o.bots !== false || o.duo) for (let i = H.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.av = AV[i] || "🤖"; G.players.push(p); }
     G.players.forEach(p => { p.team = G.duo ? Math.floor(p.id / 2) : p.id; }); if (diff === "variable") G.players.forEach(p => { if (p.bot) p.diff = ["facile", "normal", "difficile"][Math.floor(rng() * 3)]; }); G.n = G.players.length; SET.forEach(n => G.pool[n] = Math.ceil(POOLN[UN[n].c - 1] / (EVT === "penurie" ? 2 : 1)));
@@ -815,14 +906,14 @@
   const xpCost = () => EVT === "marche" ? 3 : 4, rollCost = () => EVT === "soldes" ? 1 : 2;
   function buyXp(p) { if (p.gold < xpCost() || p.lvl >= 9) return false; p.gold -= xpCost(); addXp(p, 4); return true; }
   function addXp(p, v) { if (p.lvl >= 9) return; p.xp += v; while (p.lvl < 9 && p.xp >= XPN[p.lvl - 1]) { p.xp -= XPN[p.lvl - 1]; p.lvl++; } }
-  function reroll(p) { if (p.gold < rollCost()) return false; p.gold -= rollCost(); rollShop(p); return true; }
-  const income = (p, ri) => { const base = ri < 4 ? Math.min(5, 2 + ri) : 5, st = Math.abs(p.streak); return base + (EVT === "paie" ? 2 : 0) + ((p.aug || []).includes("rente") ? 1 : 0) + Math.min(5, Math.floor(p.gold / 10)) + (st >= 5 ? 3 : st >= 4 ? 2 : st >= 2 ? 1 : 0); };
+  function reroll(p) { const free = (p.aug || []).includes("cartebleue") && !p.fr; if (!free && p.gold < rollCost()) return false; if (free) p.fr = 1; else p.gold -= rollCost(); rollShop(p); return true; }
+  const income = (p, ri) => { const base = ri < 4 ? Math.min(5, 2 + ri) : 5, st = Math.abs(p.streak); return base + (EVT === "paie" ? 2 : 0) + ((p.aug || []).includes("rente") ? 1 : 0) + Math.min((p.aug || []).includes("doublemise") ? 7 : 5, Math.floor(p.gold / 10)) + (st >= 5 ? 3 : st >= 4 ? 2 : st >= 2 ? 1 : 0); };
   function roundStart() {
     const ri = G.ri, inf = roundInfo(ri); G.info = inf; G.phase = "plan";
     G.players.filter(p => p.alive).forEach(p => {
       const mul = p.bot ? ({ facile: .75, normal: 1, difficile: 1.2 })[p.diff || G.diff] || 1 : 1;
       p.gold += Math.round(income(p, ri) * mul); if (ri > 0) addXp(p, 2);
-      if (!p.lock) rollShop(p); p.lock = false;
+      if (!p.lock) rollShop(p); p.lock = false; p.fr = 0;
       if (AUGR.includes(ri) && (p.aug || []).length <= AUGR.indexOf(ri)) { if (p === G.me && !p.bot) p.choices.push({ t: "aug", opts: augOpts(p, G.rng) }); else if (p.bot && (!G.mp || MP.host)) takeAug(p, augOpts(p, G.rng)[0]); }
       if (p.bot && (!G.mp || MP.host)) botTurn(p);
     });
@@ -894,7 +985,7 @@
         st.s = (st.s || 0) + u.prot; st.c = (st.c || 0) + c; st.b = (st.b || 0) + b; st.cc = (st.cc || 0) + u.cc; st.sc = (st.sc || 0) + sc; if (u.alive) st.sv = (st.sv || 0) + 1; if (S.win === my) st.w = (st.w || 0) + 1; if (sc > ts) { ts = sc; top = st; } });
       if (top) top.mv = (top.mv || 0) + 1; G.stat.fights++; if (S.win === my) G.stat.wins++; }
     const inf = G.info;
-    const lose = (p, n) => { let d = STAGEDMG[Math.min(inf.st, STAGEDMG.length - 1)] + n * (inf.pve >= 0 ? 1 : 2); if (EVT === "toutourien") d *= 2; if (G.duo) { d = Math.max(1, Math.round(d * .6)); const T = G.teams[p.team]; T.hp -= d; G.players.forEach(q => { if (q.team === p.team) q.hp = T.hp; }); } else p.hp -= d; p.streak = p.streak < 0 ? p.streak - 1 : -1; return d; };
+    const lose = (p, n) => { let d = STAGEDMG[Math.min(inf.st, STAGEDMG.length - 1)] + n * (inf.pve >= 0 ? 1 : 2); if (EVT === "toutourien") d *= 2; if (G.duo) { d = Math.max(1, Math.round(d * .6)); const T = G.teams[p.team]; T.hp -= d; G.players.forEach(q => { if (q.team === p.team) q.hp = T.hp; }); } else p.hp -= d; p.streak = p.streak < 0 ? p.streak - 1 : -1; if ((p.aug || []).includes("consolation")) p.gold += 2; return d; };
     const win = (p, side) => { p.streak = inf.pve >= 0 ? p.streak : p.streak > 0 ? p.streak + 1 : 1; p.gold += (inf.pve >= 0 ? 0 : 1 + (EVT === "toutourien" ? 3 : 0)) + S.goldWin[side]; };
     f.a.gold += S.gold[0]; if (f.b) f.b.gold += S.gold[1];
     let ra, rb = null;
@@ -1143,12 +1234,13 @@
         <label class="ar-opt">Cartes <select id="ar-set"><option value="1">Set 1 (65 unités)</option><option value="2">Set 2 (65 unités)</option><option value="3">Set 3 (65 unités)</option><option value="4">Set 4 (65 unités)</option><option value="5">Set 5 (65 unités)</option><option value="tous">Tous les sets mélangés (324 unités)</option><option value="alea">🎲 Set au hasard (1 à 4)</option></select></label>
         <label class="ar-opt">Mode <select id="ar-mode"><option value="solo">Chacun pour soi</option><option value="duo">Duo : toi et un bot contre 3 équipes</option></select></label>
         <label class="ar-opt">Événement <select id="ar-ev">${evOpts("")}</select></label>
+        ${API.admin ? `<label class="ar-opt">Règles <select id="ar-rules"><option value="">Classiques</option><option value="v2">TFT+ (test admin)</option></select></label><p class="ar-hint">TFT+ : synergies avec des effets uniques, améliorations argent / or / prismatiques, Spatule et emblèmes, nouveaux artefacts, nouveau carrousel.</p>` : ""}
         <button class="ar-b big go" data-act="start">Jouer en solo</button></div>
       <div class="ar-box"><h3>Multijoueur</h3><p>Jusqu'à 8 joueurs ; les places libres peuvent être tenues par des bots.</p><button class="ar-b big" data-act="multi">Jouer avec des amis</button></div>
       <div class="ar-row"><button class="ar-b" data-act="look">🎨 Apparence</button><button class="ar-b" data-act="board">🏆 Classement</button>${API.admin ? `<button class="ar-b" data-act="stats">📊 Équilibrage</button>` : ""}<button class="ar-b" data-act="help">Règles</button><button class="ar-b" data-act="quit">Quitter</button></div></div>`;
     root.onclick = e => { const d = e.target.closest("[data-diff]"); if (d) { root.querySelectorAll("[data-diff]").forEach(b => b.classList.toggle("on", b === d)); return; }
       const a = e.target.closest("[data-act]"); if (!a) return; if (a.dataset.act === "quit") return close(); if (a.dataset.act === "help") return help(); if (a.dataset.act === "multi") return mpLobby(); if (a.dataset.act === "board") return boardScreen(); if (a.dataset.act === "look") return lookScreen(); if (a.dataset.act === "stats") return statsScreen(); if (a.dataset.act === "resume") { const sv = loadSave(); if (sv && !sv.mp) { music("main"); restore(sv); startTimer(); } return; }
-      if (a.dataset.act === "start") { music("main"); newGame((root.querySelector("[data-diff].on") || {}).dataset.diff || "normal", 0, { event: pickEvent(root.querySelector("#ar-ev").value), duo: root.querySelector("#ar-mode").value === "duo", set: pickSet(root.querySelector("#ar-set").value) }); build(); note("Cartes : " + SETN[G.set] + (G.event ? "" : " · pas d'événement")); { let seen = 1; try { seen = localStorage.getItem("wc-arena-tuto"); } catch (_) {} if (!seen && !G.event) tuto(); } if (G.event) evBanner(); } };
+      if (a.dataset.act === "start") { music("main"); newGame((root.querySelector("[data-diff].on") || {}).dataset.diff || "normal", 0, { event: pickEvent(root.querySelector("#ar-ev").value), duo: root.querySelector("#ar-mode").value === "duo", set: pickSet(root.querySelector("#ar-set").value), v2: !!(root.querySelector("#ar-rules") && root.querySelector("#ar-rules").value === "v2") }); build(); note("Cartes : " + SETN[G.set] + (G.event ? "" : " · pas d'événement") + (G.v2 ? " · règles TFT+" : "")); { let seen = 1; try { seen = localStorage.getItem("wc-arena-tuto"); } catch (_) {} if (!seen && !G.event) tuto(); } if (G.event) evBanner(); } };
   }
   function help() {
     const m = document.createElement("div"); m.className = "ar-modal"; m.innerHTML = `<div class="ar-sheet"><h2>Règles</h2>
@@ -1340,10 +1432,24 @@
     if (!root || !G || G.phase === "over") return; const old = root.querySelector(".ar-choice"); if (old) old.remove(); const c = G.me.choices[0]; if (!c) return;
     const m = document.createElement("div"), more = G.me.choices.length > 1 ? ` (encore ${G.me.choices.length - 1} choix ensuite)` : ""; m.className = "ar-modal ar-choice";
     const itemOpt = (id, i) => { const I = ITEM[id]; return `<button class="ar-chopt loot ${SP(id)}" data-pick="${i}"><i>${I.ic}</i><b>${I.n}</b><span>${isComp(id) ? I.d : I.t}</span>${isComp(id) ? `<small>composant · se fusionne avec un autre</small>` : `${stTxt(I.st) ? `<small>${stTxt(I.st)}</small>` : ""}<em>💡 ${I.tip}</em>`}</button>`; };
+    if (c.t === "car" && V2()) { const full = G.me.bench.indexOf(null) < 0, n = c.opts.length, mine = traitsOf(G.me.board, G.me.aug), order = G.players.filter(p => p.alive).sort((a, b) => a.hp - b.hp || a.id - b.id);
+      const owners = {}; c.opts.forEach(o => { if (o.by) owners[o.by] = o; });
+      m.innerHTML = `<div class="ar-sheet ar-carx"><h2>🎠 Carrousel</h2><p class="ar-hint">Les joueurs les plus mal en point se servent en premier. Touche une unité pour voir le détail, puis prends-la.${full ? " Ton banc est plein : l'unité sera revendue." : ""}${more}</p>
+        <div class="ar-cxtime"><i></i></div>
+        <div class="ar-cxwrap"><div class="ar-cxring" style="--n:${n}">${c.opts.map((o, i) => { const d = UN[o.n], I = ITEM[o.it], gone = o.by != null; return `<button class="ar-cxu c${d.c} ${gone ? "gone" : ""}" style="--i:${i}" ${gone ? "disabled" : `data-cx="${i}"`}><span class="ar-cxp" style="${bg(o.n)}"></span><u class="ar-cxit ${SP(o.it)}">${I.ic}</u>${gone ? `<em>${o.by ? esc(o.by) : "pris"}</em>` : ""}</button>`; }).join("")}</div>
+          <div class="ar-cxmid" id="ar-cxmid"><b>🎠</b><span>Choisis une unité</span></div></div>
+        <div class="ar-cxorder">${order.map((p, k) => { const got = p === G.me ? null : Object.values(c.opts).find(o => o.by === p.name); return `<span class="${p === G.me ? "me" : ""} ${got ? "done" : ""}"><i>${k + 1}</i>${p.av || "🤖"} ${esc(p === G.me ? "Toi" : p.name)} <small>❤️ ${Math.max(0, p.hp)}</small>${got ? ` <small>→ ${esc(artOf(got.n).nm)}</small>` : ""}</span>`; }).join("")}</div></div>`;
+      root.appendChild(m);
+      const mid = m.querySelector("#ar-cxmid"); let sel = -1;
+      const info = i => { const o = c.opts[i], d = UN[o.n], I = ITEM[o.it]; sel = i; m.querySelectorAll(".ar-cxu").forEach((b, j) => b.classList.toggle("sel", j === i));
+        mid.innerHTML = `<b>${esc(artOf(o.n).nm)} <small class="c${d.c}">${d.c}🪙</small></b><span class="ar-cxtr">${[...d.o, d.cl].map(k => `<i class="${mine[k] ? "have" : ""}">${TICO(k)} ${TNAME(k)}${mine[k] ? ` ${mine[k]}` : ""}</i>`).join("")}</span><small>${esc(d.s.n || "")} : ${esc(d.s.t || "")}</small><span class="ar-cxitem">${I.ic} <b>${I.n}</b> · ${isComp(o.it) ? I.d : I.t}</span><button class="ar-b go" data-pick="${i}">Prendre</button>`; };
+      m.onclick = e => { const u = e.target.closest("[data-cx]"); if (u) return info(+u.dataset.cx); const b = e.target.closest("[data-pick]"); if (!b) return; clearTimeout(m.tm); const r = choose(G.me, +b.dataset.pick); sfx("buy"); m.remove(); drawAll(); saveGame(); showChoice(); };
+      m.tm = setTimeout(() => { if (!m.isConnected) return; const i = sel >= 0 ? sel : c.opts.findIndex(o => o.by == null); choose(G.me, Math.max(0, i)); m.remove(); note("Carrousel : choix automatique."); drawAll(); saveGame(); showChoice(); }, 20000);
+      return; }
     if (c.t === "car") { const free = c.opts.filter(o => o.by == null).length, full = G.me.bench.indexOf(null) < 0;
       m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>🎠 Carrousel</h2><p class="ar-hint">Une unité et l'objet qu'elle porte. Les joueurs qui ont le moins de PV se servent en premier : il t'en reste ${free}.${full ? " Ton banc est plein : l'unité sera revendue." : ""}${more}</p>
         <div class="ar-chrow car">${c.opts.map((o, i) => { const d = UN[o.n], I = ITEM[o.it]; return `<button class="ar-chopt car c${d.c} ${o.by != null ? "gone" : ""}" ${o.by != null ? "disabled" : `data-pick="${i}"`}><span class="ar-carp" style="${bg(o.n)}"><u>${I.ic}</u></span><b>${esc(artOf(o.n).nm)} <small>${d.c}🪙</small></b><span>${[...d.o, d.cl].map(k => TICO(k) + " " + TNAME(k)).join(" · ")}</span><small>${I.ic} ${I.n}${SP(o.it) ? " · " + SPN[SP(o.it)] : isComp(o.it) ? " · composant" : ""}</small>${o.by != null ? `<em class="ar-gone">${o.by ? "pris par " + esc(o.by) : "déjà pris"}</em>` : ""}</button>`; }).join("")}</div></div>`; }
-    else if (c.t === "aug") m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>⭐ Choisis une amélioration</h2><p class="ar-hint">Elle reste active jusqu'à la fin de la partie.${more}</p><div class="ar-chrow">${c.opts.map((id, i) => `<button class="ar-chopt aug" data-pick="${i}"><i>${AUG[id][0]}</i><b>${AUG[id][1]}</b><span>${AUG[id][2]}</span></button>`).join("")}</div></div>`;
+    else if (c.t === "aug") m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>⭐ Choisis une amélioration</h2><p class="ar-hint">Elle reste active jusqu'à la fin de la partie.${more}</p><div class="ar-chrow">${c.opts.map((id, i) => `<button class="ar-chopt aug ${V2() ? "t" + AUGT[id] : ""}" data-pick="${i}"><i>${AUG[id][0]}</i><b>${AUG[id][1]}</b><span>${AUG[id][2]}</span>${V2() ? `<small>${AUGTN[AUGT[id]]}</small>` : ""}</button>`).join("")}</div></div>`;
     else { const A = ANV[c.kind] || ["🎁 Choisis ton butin", "Un objet au choix."]; m.innerHTML = `<div class="ar-sheet ar-chsheet"><h2>${A[0]}</h2><p class="ar-hint">${A[1]}${more}</p><div class="ar-chrow n${c.opts.length}">${c.opts.map(itemOpt).join("")}</div></div>`; }
     root.appendChild(m); m.onclick = e => { const b = e.target.closest("[data-pick]"); if (!b) return; const r = choose(G.me, +b.dataset.pick); sfx(r && r.t === "aug" ? "lvl" : "buy"); m.remove(); drawAll(); saveGame(); showChoice(); };
   }
@@ -1514,7 +1620,7 @@
   }
   function traitPop(k) {
     const cnt = traitsOf(G.me.board, G.me.aug)[k] || 0, ti = tier(k, cnt), m = document.createElement("div"); m.className = "ar-modal";
-    m.innerHTML = `<div class="ar-sheet"><h2>${TICO(k)} ${TNAME(k)} <small>${cnt} sur le plateau</small></h2>${TRof(k).t.map((t, i) => `<p class="${i === ti ? "ar-on" : ""}"><b>${t}</b> : ${TRof(k).d(TRof(k).v[i])}</p>`).join("")}
+    m.innerHTML = `<div class="ar-sheet"><h2>${TICO(k)} ${TNAME(k)} <small>${cnt} sur le plateau</small></h2>${TRof(k).t.map((t, i) => `<p class="${i === ti ? "ar-on" : ""}"><b>${t}</b> : ${TRof(k).d(TRof(k).v[i])}</p>`).join("")}${V2() && V2T[k] ? `<p class="ar-v2t">✦ <b>TFT+</b> : ${V2T[k]}</p>` : ""}
       <p class="ar-hint">Unités : ${SET.filter(n => UN[n].o.includes(k) || UN[n].cl === k).map(n => `${esc(n)} (${UN[n].c})`).join(", ")}</p><button class="ar-b" data-x>Fermer</button></div>`;
     root.appendChild(m); m.onclick = e => { if (e.target === m || e.target.closest("[data-x]")) m.remove(); };
   }

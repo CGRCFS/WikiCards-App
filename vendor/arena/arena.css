@@ -670,3 +670,38 @@ button.ar-hrow{width:100%;background:none;border:0;border-top:1px solid #ffffff1
 .ar-anbars span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ar-anbars b{text-align:right;font-variant-numeric:tabular-nums}
 .ar-anbars em{display:flex;height:10px;background:#ffffff12;border-radius:5px;overflow:hidden}.ar-anbars em u{display:block;height:100%}
 .ar-anst{margin-top:8px}.ar-anst p{margin:2px 0;font-size:12.5px}
+/* ---------- TFT+ ---------- */
+.ar-v2t{margin-top:8px;padding:6px 10px;border-radius:10px;background:#7a5cff22;border:1px solid #7a5cff55}
+.ar-chopt.aug.t1{box-shadow:inset 0 0 0 2px #c0c7d2}.ar-chopt.aug.t2{box-shadow:inset 0 0 0 2px #f5b301}.ar-chopt.aug.t3{box-shadow:inset 0 0 0 2px #c77dff;background:linear-gradient(160deg,#c77dff22,#4dd8ff22,#ffd24d22)}
+.ar-chopt.aug small{display:block;margin-top:6px;opacity:.85}
+.ar-carx{max-width:760px}
+.ar-cxtime{height:6px;border-radius:9px;background:#ffffff18;overflow:hidden;margin:6px 0 10px}
+.ar-cxtime i{display:block;height:100%;background:linear-gradient(90deg,#7ef0c4,#ffd24d);animation:arCxT 20s linear forwards}
+@keyframes arCxT{from{width:100%}to{width:0}}
+.ar-cxwrap{position:relative;width:min(560px,92vw);aspect-ratio:1;margin:0 auto}
+.ar-cxwrap::before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,#ffd24d22 0,#7a5cff18 45%,transparent 70%);border:2px dashed #ffffff22}
+.ar-cxring{position:absolute;inset:0;animation:arCxSpin 60s linear infinite}
+.ar-carx:hover .ar-cxring{animation-play-state:paused}
+@keyframes arCxSpin{to{transform:rotate(360deg)}}
+.ar-cxu{position:absolute;left:50%;top:50%;width:18%;aspect-ratio:1;margin:-9% 0 0 -9%;border:0;padding:0;background:none;cursor:pointer;
+ transform:rotate(calc(var(--i) * 360deg / var(--n))) translateY(-205%) rotate(calc(var(--i) * -360deg / var(--n)))}
+.ar-cxu .ar-cxp{display:block;width:100%;height:100%;border-radius:50%;background-size:cover;background-position:center 25%;box-shadow:0 0 0 3px var(--cc,#8a94a6),0 6px 16px #000a;animation:arCxCounter 60s linear infinite;transition:transform .2s}
+.ar-carx:hover .ar-cxp{animation-play-state:paused}
+@keyframes arCxCounter{to{transform:rotate(-360deg)}}
+.ar-cxu.c1{--cc:#8a94a6}.ar-cxu.c2{--cc:#2fbf71}.ar-cxu.c3{--cc:#3b82f6}.ar-cxu.c4{--cc:#b44cf0}.ar-cxu.c5{--cc:#f5b301}
+.ar-cxu:hover .ar-cxp,.ar-cxu.sel .ar-cxp{box-shadow:0 0 0 4px #fff,0 0 24px var(--cc)}
+.ar-cxu .ar-cxit{position:absolute;right:-6%;bottom:-6%;width:42%;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:#14161c;border:2px solid #ffffff55;font-size:clamp(12px,2.6vw,20px);text-decoration:none}
+.ar-cxu .ar-cxit.emb,.ar-cxu .ar-cxit.tool{border-color:#ffd24d}
+.ar-cxu.gone{cursor:default;filter:grayscale(1) brightness(.45)}
+.ar-cxu em{position:absolute;left:50%;top:104%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-style:normal;background:#000a;padding:1px 6px;border-radius:6px}
+.ar-cxmid{position:absolute;left:50%;top:50%;width:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:13px}
+.ar-cxmid>b:first-child{font-size:16px}
+.ar-cxtr{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.ar-cxtr i{font-style:normal;background:#ffffff14;border-radius:8px;padding:1px 6px;font-size:12px}
+.ar-cxtr i.have{background:#7ef0c433;box-shadow:inset 0 0 0 1px #7ef0c4}
+.ar-cxitem{background:#00000055;border-radius:8px;padding:4px 8px;font-size:12px}
+.ar-cxorder{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+.ar-cxorder span{background:#ffffff10;border-radius:10px;padding:3px 9px;font-size:12px}
+.ar-cxorder span i{font-style:normal;font-weight:800;margin-right:4px;opacity:.7}
+.ar-cxorder span.me{box-shadow:inset 0 0 0 1px #ffd24d}.ar-cxorder span.done{opacity:.6}
+@media (prefers-reduced-motion:reduce){.ar-cxring,.ar-cxu .ar-cxp{animation:none}}
