@@ -1775,5 +1775,5 @@
       <p class="ar-rew" id="ar-rew">${G.rewTxt || ""}</p>
       <div class="ar-row"><button class="ar-b go" data-act="again">Rejouer</button><button class="ar-b" data-act="quit">Quitter</button></div></div>`;
   }
-  W.WikiArena = { open, close, _t: { analyse, story, over, cineEnd, showChoice, drawAll, winFx, emoteOf, PREF, gameSheet, nextFoe, carousel, isCar, bossAnvil, SP, BASEK, ARTK, EMB, traitsOf, AUG, choose, cap, SETS, playRound, roundTick, EVENTS, MP, mpGo, packBoard, UN, get SET() { return SET; }, TR, newGame, simRun, simInit, step, teamOf, buy, sell, merge, botTurn, prepareFights, resolveFight, resolveOthers, roundEnd, watch, roundInfo, pveTeam, TRK, BOSS, ITEM, FUS, COMP, equip, giveItems, cine, get G() { return G; } } };
+  W.WikiArena = { open, close, _t: { get G() { return G; }, analyse, story, over, cineEnd, showChoice, drawAll, winFx, emoteOf, PREF, gameSheet, nextFoe, carousel, isCar, bossAnvil, SP, BASEK, ARTK, EMB, traitsOf, AUG, choose, cap, SETS, playRound, roundTick, EVENTS, MP, mpGo, packBoard, UN, get SET() { return SET; }, TR, newGame, simRun, simInit, step, teamOf, buy, sell, merge, botTurn, prepareFights, resolveFight, resolveOthers, roundEnd, watch, roundInfo, pveTeam, TRK, BOSS, ITEM, FUS, COMP, equip, giveItems, cine, get G() { return G; } } };
 })();
