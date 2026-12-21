@@ -96,7 +96,7 @@
     root.querySelector(".nf-open").innerHTML = `<div class="nf-rev r-${c.rar} ${fast ? "fast" : ""}"><div class="nf-rays"></div><div class="nf-flip"><div class="nf-face back"></div><div class="nf-face front"><img src="${esc(c.img)}" alt="${esc(c.nom)}"></div></div><div class="nf-lbl"><b style="color:${RC[c.rar]}">${RN[c.rar]}</b><span>${esc(c.nom)}</span>${c.new ? `<em>NOUVELLE</em>` : ""}</div><p class="nf-hint">${i + 1} / ${L.length} · touche pour continuer</p></div>`;
     const el = root.querySelector(".nf-rev"), d = fast ? 250 : { commune: 450, rare: 650, epique: 1300, legendaire: 2100, secrete: 3200 }[c.rar] || 500;
     sfx(c.rar === "secrete" || c.rar === "legendaire" ? "legendary" : c.rar === "epique" ? "epic" : "click");
-    await wait(60); el.classList.add("go"); await wait(d); el.classList.add("shown");
+    if (c.rar === "secrete") await wait(700); else await wait(60); el.classList.add("go"); await wait(d); el.classList.add("shown");
     let next = false; const nx = () => { if (next) return; next = true; reveal(r, i + 1); };
     el.onclick = nx; S.openKey = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); nx(); } if (e.key === "Escape") { next = true; recap(r); } };
   }
@@ -214,7 +214,7 @@
     const spawn = () => { if (!root || S.view !== "menu") return; const k = st === "done" ? "bat" : st, c = document.createElement("button"); c.className = "nf-crit " + k + (st === "done" ? " idle" : "");
       c.innerHTML = { bat: "🦇", snake: "🐍", dino: "🦖" }[k]; const dir = Math.random() < .5 ? 1 : -1; c.style.top = (k === "dino" ? 78 + Math.random() * 10 : 12 + Math.random() * 45) + "%"; c.style.setProperty("--dir", dir); c.style.animationDuration = (9 + Math.random() * 6) + "s";
       box.appendChild(c); setTimeout(() => c.remove(), 16000); };
-    spawn(); S.fx.push(setInterval(spawn, 5200));
+    spawn(); S.fx.push(setInterval(spawn, 7000));
   }
   function critter(c) { if (c.classList.contains("idle")) return; const st = stage(); if (st === "bat") return flappy(); if (st === "snake") return snake(); if (st === "dino") return dino(); }
 
