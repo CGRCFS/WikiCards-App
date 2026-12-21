@@ -81,6 +81,7 @@
     if (S.busy) return; S.busy = true; let r;
     try { r = await rpc("nf_open", { p_serie: S.serie, p_kind: kind }); } catch (_) { S.busy = false; return; }
     S.busy = false; stopFx(); S.view = "open"; S.st.eclats = r.eclats; sfx("open");
+    r.cards.sort((a, b) => RO.indexOf(a.rar) - RO.indexOf(b.rar) || a.num - b.num);   // de la plus commune à la plus rare : la meilleure à la fin
     const glow = LUEUR[r.best] || "#ffffff55", [n] = PK[kind];
     root.innerHTML = `<div class="nf-bg"></div><div class="nf-open"><div class="nf-tear ${glow === "holo" ? "holo" : ""}" style="--g:${glow === "holo" ? "#9fd8ff" : glow}"><div class="nf-pack big nf-p-${kind}"><span class="nf-pk"><i>NEVER FORGET</i><b>${n}</b><small>${roman(S.serie)}</small></span><div class="nf-cut"></div></div></div><p class="nf-hint">Touche le paquet pour le déchirer</p></div>`;
     const tear = $(".nf-tear"); let step = 0;
