@@ -228,19 +228,20 @@
     G.win = () => finish(true);
     S.game = { win: () => finish(true), key: e => { if (G.key) G.key(e); } };
     root.onclick = e => { if (e.target.closest("[data-act=q]")) { S.game = null; G.done = true; cancelAnimationFrame(G.raf); return menu(); } if (G.over) { G.reset(); return; } G.click && G.click(); };
-    const loop = () => { if (G.done || !root) return; G.t++; draw(cx, G, cv); const s = $("#nf-gs"); if (s) s.textContent = `${G.score} / ${goal} ${unit}`; if (!G.over && G.score >= goal) return finish(true); if (G.over && !G.recd) { G.recd = 1; const rec = Object.assign({}, S.flags.rec || {}); if (G.score > (rec[recKey] || 0)) { rec[recKey] = G.score; S.flags.rec = rec; rpc("nf_flag", { p_key: "rec", p_val: rec }); } } if (!G.over) G.recd = 0; if (G.over) { cx.fillStyle = "#000a"; cx.fillRect(0, 0, 900, 520); cx.fillStyle = "#f0c45c"; cx.font = "bold 40px Cinzel, serif"; cx.textAlign = "center"; cx.fillText("PERDU", 450, 240); cx.font = "20px serif"; cx.fillText("touche pour rejouer", 450, 285); } G.raf = requestAnimationFrame(loop); };
+    let last = performance.now(), acc = 0;
+    const loop = now => { if (G.done || !root) return; acc += Math.min(200, (now || performance.now()) - last); last = now || performance.now(); if (acc < 1000 / 60) { G.raf = requestAnimationFrame(loop); return; } while (acc >= 1000 / 60) { acc -= 1000 / 60; G.t++; draw(cx, G, cv); } const s = $("#nf-gs"); if (s) s.textContent = `${G.score} / ${goal} ${unit}`; if (!G.over && G.score >= goal) return finish(true); if (G.over && !G.recd) { G.recd = 1; const rec = Object.assign({}, S.flags.rec || {}); if (G.score > (rec[recKey] || 0)) { rec[recKey] = G.score; S.flags.rec = rec; rpc("nf_flag", { p_key: "rec", p_val: rec }); } } if (!G.over) G.recd = 0; if (G.over) { cx.fillStyle = "#000a"; cx.fillRect(0, 0, 900, 520); cx.fillStyle = "#f0c45c"; cx.font = "bold 40px Cinzel, serif"; cx.textAlign = "center"; cx.fillText("PERDU", 450, 240); cx.font = "20px serif"; cx.fillText("touche pour rejouer", 450, 285); } G.raf = requestAnimationFrame(loop); };
     return { G, start: () => { G.raf = requestAnimationFrame(loop); } };
   }
   function flappy() {
     const { G, start } = gameShell("🦇 Flappy Bat", 50, "passages", "dracula", (c, G) => {
       c.fillStyle = "#140c1e"; c.fillRect(0, 0, 900, 520); c.fillStyle = "#2a1838"; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(150 * i + (G.t * .3 % 150), 520, 90, Math.PI, 0); c.fill(); }
-      if (!G.over && G.started) { G.vy += .45; G.y += G.vy; if (G.t % 95 === 0) G.p.push({ x: 920, gap: 120 + Math.random() * 260, ok: 0 }); G.p.forEach(p => { p.x -= 3.4; if (!p.ok && p.x < 150) { p.ok = 1; G.score++; sfx("click"); } }); G.p = G.p.filter(p => p.x > -80); }
-      G.p.forEach(p => { c.fillStyle = "#3b2552"; c.fillRect(p.x, 0, 70, p.gap - 75); c.fillRect(p.x, p.gap + 75, 70, 520); c.fillStyle = "#5c3a7c"; c.fillRect(p.x - 6, p.gap - 95, 82, 20); c.fillRect(p.x - 6, p.gap + 75, 82, 20); if (!G.over && 180 > p.x && 140 < p.x + 70 && (G.y - 14 < p.gap - 75 || G.y + 14 > p.gap + 75)) G.over = true; });
+      if (!G.over && G.started) { G.vy += .32; G.y += G.vy; if (G.t % 115 === 0) G.p.push({ x: 920, gap: 140 + Math.random() * 240, ok: 0 }); G.p.forEach(p => { p.x -= 2.6; if (!p.ok && p.x < 150) { p.ok = 1; G.score++; sfx("click"); } }); G.p = G.p.filter(p => p.x > -80); }
+      G.p.forEach(p => { c.fillStyle = "#3b2552"; c.fillRect(p.x, 0, 70, p.gap - 100); c.fillRect(p.x, p.gap + 100, 70, 520); c.fillStyle = "#5c3a7c"; c.fillRect(p.x - 6, p.gap - 120, 82, 20); c.fillRect(p.x - 6, p.gap + 100, 82, 20); if (!G.over && 176 > p.x && 144 < p.x + 70 && (G.y - 12 < p.gap - 100 || G.y + 12 > p.gap + 100)) G.over = true; });
       if (G.y > 505 || G.y < 0) G.over = G.started;
       c.font = "38px serif"; c.textAlign = "center"; c.fillText("🦇", 160, G.y + 12);
       if (!G.started) { c.fillStyle = "#fff"; c.font = "22px serif"; c.fillText("Touche pour voler · 50 passages", 450, 260); } }, () => grant("dracula", "Flappy Bat : 50 passages"));
     G.reset = () => { Object.assign(G, { y: 250, vy: 0, p: [], score: 0, over: false, started: false }); }; G.reset();
-    G.click = () => { G.started = true; G.vy = -7.6; }; G.key = e => { if (e.key === " " || e.key === "ArrowUp") { e.preventDefault(); G.click(); } };
+    G.click = () => { G.started = true; G.vy = -6.2; }; G.key = e => { if (e.key === " " || e.key === "ArrowUp") { e.preventDefault(); G.click(); } };
     start();
   }
   function snake() {
