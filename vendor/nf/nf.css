@@ -127,10 +127,9 @@
 @keyframes nfSpin{to{transform:rotate(360deg)}}
 .r-rare .nf-rays{background:radial-gradient(closest-side,#3b82f650,transparent 72%)}
 .r-epique .nf-rays,.r-legendaire .nf-rays,.r-secrete .nf-rays,.r-ultra_secrete .nf-rays{background:repeating-conic-gradient(color-mix(in srgb,var(--rc) 40%,transparent) 0 5deg,transparent 5deg 16deg);-webkit-mask:radial-gradient(closest-side,#000 18%,transparent 82%);mask:radial-gradient(closest-side,#000 18%,transparent 82%)}
-.nf-flash{position:fixed;inset:0;background:radial-gradient(circle at 50% 44%,#fff,var(--rc) 40%,transparent 75%);opacity:0;pointer-events:none;z-index:3}
+.nf-flash{position:absolute;left:50%;top:44%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;background:radial-gradient(closest-side,#fff,var(--rc) 35%,transparent 70%);opacity:0;pointer-events:none;z-index:3}
 .r-legendaire.shown .nf-flash,.r-secrete.shown .nf-flash,.r-ultra_secrete.shown .nf-flash{animation:nfFlash .7s ease-out}
 @keyframes nfFlash{0%{opacity:.85}100%{opacity:0}}
-.r-secrete.pre::before,.r-ultra_secrete.pre::before{content:"";position:fixed;inset:0;background:#000;opacity:.6;z-index:-2;animation:nfFade .5s}
 .r-epique.shown .nf-flip,.r-legendaire.shown .nf-flip,.r-secrete.shown .nf-flip{animation:nfPop .35s ease-out}
 .r-legendaire.go.shown .nf-flip,.r-secrete.go.shown .nf-flip,.r-ultra_secrete.go.shown .nf-flip{animation:nfPop .35s ease-out;transform:none}
 @keyframes nfPop{40%{transform:scale(1.06)}}
