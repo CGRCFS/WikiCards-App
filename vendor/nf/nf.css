@@ -167,7 +167,7 @@
 /* agrandissement */
 .nf .nf-zoom{position:absolute;inset:0;z-index:15;background:#000d;display:flex;align-items:center;justify-content:center;gap:10px;cursor:zoom-out;animation:nfFade .15s}
 .nf-zoom>img{max-height:86vh;max-width:92vw;border-radius:14px;animation:nfPopIn .2s}
-.nf-zoom.card{cursor:default}
+.nf-zoom.nf-zcard{cursor:default}
 .nf-zwrap{display:flex;flex-direction:column;align-items:center;gap:12px;perspective:1300px}
 .nf-bigcard{position:relative;width:min(380px,72vw,calc((100vh - 170px) * .714));aspect-ratio:5/7;transform-style:preserve-3d;transform:rotateY(calc(var(--ry,0deg) + var(--fl,0deg))) rotateX(var(--rx,0deg));transition:transform .12s ease-out;animation:nfPopIn .22s cubic-bezier(.3,.7,.3,1.2);border-radius:4.6%;box-shadow:0 0 0 3px var(--rc),0 24px 50px #000c}
 .nf-bigcard.r-commune{box-shadow:0 24px 50px #000c}

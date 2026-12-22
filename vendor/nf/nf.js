@@ -198,7 +198,7 @@
   function turn(d) { const n = Math.ceil(S.slots.length / PER), p = S.page + d; if (p < 0 || p >= n) return; S.page = p; sfx("click"); drawPages(d); }
   function zoom(i) {
     unzoom(); const c = S.slots[i]; S.zoomI = i; const vin = /vincent/i.test(c.nom || "") && S.bookOf === "2" && c.n > 0;
-    const z = document.createElement("div"); z.className = "nf-zoom card";
+    const z = document.createElement("div"); z.className = "nf-zoom nf-zcard";
     z.innerHTML = `<button class="nf-znav" data-zn="-1" aria-label="Carte précédente">‹</button><div class="nf-zwrap"><div class="nf-bigcard r-${c.rar} ${vin ? "vin" : ""}"><div class="nf-face front"><img src="${esc(c.img)}" alt="" draggable="false"><span class="nf-glare"></span></div>${vin ? `<div class="nf-face back rig" id="nf-rig"></div>` : ""}</div>
       <div class="nf-zinfo"><b style="color:${RC[c.rar]}">${RN[c.rar]}</b> · ${esc(c.nom)} · N° ${num3(c.num)}${c.n > 1 ? ` · ×${c.n}` : ""}<div class="nf-row"><button class="nf-b small" data-act="fav">${c.fav ? "★ Retirer des favoris" : "☆ Ajouter aux favoris"}</button><button class="nf-b small" data-act="unzoom">Fermer</button></div></div></div><button class="nf-znav" data-zn="1" aria-label="Carte suivante">›</button>`;
     root.appendChild(z); S.zoomEl = z; const card = z.querySelector(".nf-bigcard");
