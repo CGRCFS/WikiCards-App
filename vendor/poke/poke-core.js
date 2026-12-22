@@ -242,15 +242,26 @@
   };
   const BADGER = [3, 10, 16];
   let G = null;
+  const SAVEV = "1:" + SET.name + ":" + LINES.length;
+  const grng = () => { let a = G.rs = G.rs + 0x6D2B79F5 | 0, t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const strip = p => JSON.parse(JSON.stringify(p, (k, v) => k === "evos" || k === "ref" ? undefined : v));
+  function save() { return JSON.stringify(G, (k, v) => ["rng", "me", "fights", "info", "evos", "ref"].includes(k) ? undefined : v); }
+  function load(str) { let o; try { o = JSON.parse(str); } catch (_) { return null; } if (!o || o.v !== SAVEV || !o.players || o.multi) return null; G = o; G.rng = grng; G.me = G.players[0]; G.info = roundInfo(G.round); G.phase = "plan"; G.players.forEach(p => { p.evos = []; }); return G; }
+  // côté invité en multijoueur : copie locale de la partie, reçue de l'hôte
+  function setG(o, cid) { G = o; G.rng = grng; G.rs = (Date.now() ^ (Math.random() * 1e9)) | 0; G.multi = true; G.info = roundInfo(G.round); G.me = G.players.find(p => p.cid === cid) || null; return G; }
+  function recount() { LINES.forEach(l => { G.pool[l.k] = POOLN[l.c - 1]; }); G.players.forEach(p => { if (p.dead) return; owned(p).forEach(x => { G.pool[x.l] = Math.max(0, G.pool[x.l] - Math.pow(3, x.rk - 1)); }); }); }
+  function applyState(p, st) { ["board", "bench", "items", "gold", "lvl", "xp", "shop", "badges", "free"].forEach(k => { if (st[k] !== undefined) p[k] = st[k]; }); p.choices = []; p.evos = []; }
   const pick = (L, R) => L[Math.floor(R() * L.length)];
   const shuf = (L, R) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
   const newPlayer = (id, name, bot) => ({ id, name, bot, hp: 100, gold: 0, lvl: 1, xp: 0, board: [], bench: Array(9).fill(null), items: [], shop: [], streak: 0, badges: [], choices: [], dead: false, place: 0, free: 0, last: null });
   function newGame(o) {
-    o = o || {}; const seed = o.seed || (Date.now() & 0x7fffffff), R = rng32(seed), names = shuf(BOTN, R);
-    G = { seed, rng: R, round: -1, players: [], pool: {}, phase: "plan", diff: o.diff || 1, log: [] };
+    o = o || {}; const seed = o.seed || (Date.now() & 0x7fffffff);
+    G = { v: SAVEV, seed, rs: seed, rng: grng, round: -1, players: [], pool: {}, phase: "plan", diff: o.diff || 1, multi: !!o.humans };
+    const names = shuf(BOTN, grng), H = o.humans || [{ name: o.name || "Toi" }];
     LINES.forEach(l => { G.pool[l.k] = POOLN[l.c - 1]; });
-    G.players.push(newPlayer(0, o.name || "Toi", false)); for (let i = 1; i < 8; i++) G.players.push(newPlayer(i, names[i - 1], true));
-    G.me = G.players[0]; roundStart(); return G;
+    H.slice(0, 8).forEach((h, i) => { const p = newPlayer(i, h.name, false); p.cid = h.cid || null; G.players.push(p); });
+    for (let i = G.players.length; i < 8; i++) G.players.push(newPlayer(i, names[i - 1], true));
+    G.me = G.players.find(p => o.me && p.cid === o.me) || G.players[0]; roundStart(); return G;
   }
   // manches : 3 combats sauvages, puis des étapes de 6 (5 combats entre joueurs, puis un boss)
   const roundInfo = i => { if (i < 3) return { st: 1, k: i + 1, pve: i, n: 3 }; const st = 2 + Math.floor((i - 3) / 6), k = (i - 3) % 6 + 1; return { st, k, n: 6, boss: k === 6 ? Math.min(st - 2, SET.boss.length - 1) : null, over: k === 6 ? Math.max(0, st - 2 - (SET.boss.length - 1)) : 0, safari: k === 4 }; };
@@ -300,6 +311,7 @@
   }
   function roundStart() {
     G.round++; G.info = roundInfo(G.round); G.phase = "plan"; const inf = G.info;
+    if (G.multi) { G.players.forEach(p => { p.shop = []; }); recount(); }
     G.players.forEach(p => {
       if (p.dead) return;
       if (G.round > 0) { p.gold += income(p, G.round); addXp(p, 2 + (p.badges.includes("bell") ? 2 : 0)); owned(p).forEach(x => x.it.forEach(id => { if (id === "egg") addXp(p, 2); if (id === "nugget") p.gold++; })); } else p.gold = 2;
@@ -344,7 +356,7 @@
     const inf = G.info, alive = G.players.filter(p => !p.dead); G.fights = [];
     if (inf.pve != null || inf.boss != null) alive.forEach(p => G.fights.push({ a: p, b: null, A: teamOf(p), B: pveTeam(inf), seed: Math.floor(G.rng() * 1e9) }));
     else { const L = shuf(alive, G.rng); for (let i = 0; i + 1 < L.length; i += 2) G.fights.push({ a: L[i], b: L[i + 1], A: teamOf(L[i]), B: teamOf(L[i + 1]), seed: Math.floor(G.rng() * 1e9) }); if (L.length % 2) { const p = L[L.length - 1], g = pick(L.filter(q => q !== p), G.rng); G.fights.push({ a: p, b: g, ghost: true, A: teamOf(p), B: teamOf(g), seed: Math.floor(G.rng() * 1e9) }); } }
-    G.fights.forEach(f => { if (f.b === G.me && !f.ghost) { [f.a, f.b] = [f.b, f.a]; [f.A, f.B] = [f.B, f.A]; } });
+    if (!G.multi) G.fights.forEach(f => { if (f.b === G.me && !f.ghost) { [f.a, f.b] = [f.b, f.a]; [f.A, f.B] = [f.B, f.A]; } });
     G.phase = "fight"; return G.fights.find(f => f.a === G.me);
   }
   function loot(p, inf, won) {
@@ -357,17 +369,17 @@
     const inf = G.info, surv = s => S.units.filter(u => u.alive && u.side === s).length, hit = (p, n) => { const d = STDMG[Math.min(inf.st, STDMG.length - 1)] + n; p.hp -= d; p.last = { won: false, dmg: d }; p.streak = p.streak > 0 ? -1 : p.streak - 1; };
     const win = p => { p.last = { won: true }; p.streak = p.streak < 0 ? 1 : p.streak + 1; if (f.b) p.gold += 1; if (p.board.some(x => x.it.includes("coin"))) p.gold += 2; };
     if (S.win === 0) { win(f.a); if (f.b && !f.ghost) hit(f.b, surv(0)); } else if (S.win === 1) { hit(f.a, f.b ? surv(1) : Math.min(3, surv(1))); if (f.b && !f.ghost) win(f.b); } else { hit(f.a, 0); if (f.b && !f.ghost) hit(f.b, 0); }
-    if (!f.b) f.loot = loot(f.a, inf, S.win === 0);
+    if (!f.b) { f.loot = loot(f.a, inf, S.win === 0); f.a.last.loot = f.loot; }
   }
   function roundEnd() {
     const before = G.players.filter(p => !p.dead).length; let out = G.players.filter(p => !p.dead && p.hp <= 0).sort((a, b) => a.hp - b.hp);
     out.forEach((p, i) => { p.dead = true; p.hp = 0; p.place = before - i; owned(p).forEach(x => { G.pool[x.l] += Math.pow(3, x.rk - 1); }); p.board = []; p.bench = Array(9).fill(null); });
     const alive = G.players.filter(p => !p.dead);
-    if (G.me.dead || alive.length <= 1) { alive.sort((a, b) => b.hp - a.hp).forEach((p, i) => { p.place = i + 1; }); G.phase = "over"; return; }
+    if ((G.multi ? !alive.some(p => !p.bot) : G.me.dead) || alive.length <= 1) { alive.sort((a, b) => b.hp - a.hp).forEach((p, i) => { p.place = i + 1; }); G.phase = "over"; return; }
     G.players.forEach(p => { if (p.bot && !p.dead) while (p.choices.length) choose(p, Math.floor(G.rng() * 3)); });
     roundStart();
   }
   function resolveOthers(mine) { G.fights.forEach(f => { if (f === mine) return; const S = simRun(f.A, f.B, f.seed); f.S = S; resolveFight(f, S); }); }
 
-  W.PokeCore = { TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
+  W.PokeCore = { TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
 })();
