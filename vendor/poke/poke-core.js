@@ -19,21 +19,31 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // ---------- statistiques ----------
-  const HPB = [520, 640, 780, 960, 1350], ATB = [42, 50, 60, 76, 105], RKH = [1, 1.8, 3.2], RKA = [1, 1.6, 2.6];
-  const MMAX = { strike: 60, aoe: 80, nova: 70, line: 80, chain: 75, drain: 60, heal: 70, healall: 100, shield: 60, shieldhit: 70, stun: 70, sleep: 100, dot: 75, dash: 70, multi: 65, buffhit: 60, selfheal: 90, buffall: 110 };
+  // rôles repris de TFT : ils fixent le gabarit du Pokémon et sa façon de gagner des PP
+  const ROLE = {
+    tank: { n: "Tank", hp: 1.3, atk: .8, pw: .75, def: [44, 5], as: .6, mana: 5, d: "5 PP par attaque, gagne des PP en encaissant des dégâts, ciblé en priorité." },
+    fighter: { n: "Combattant", hp: 1.04, atk: .98, pw: .9, def: [32, 4], as: .7, mana: 10, d: "10 PP par attaque, se soigne de 8 à 20 % des dégâts infligés selon l'étape." },
+    assassin: { n: "Assassin", hp: .87, atk: 1.08, pw: 1.05, def: [25, 3], as: .75, mana: 10, d: "10 PP par attaque, bondit sur la ligne arrière au début du combat, moins souvent ciblé." },
+    marksman: { n: "Tireur", hp: .8, atk: 1.1, pw: 1.05, def: [18, 2], as: .75, mana: 10, d: "10 PP par attaque, attaque à distance." },
+    caster: { n: "Lanceur", hp: .8, atk: .8, pw: 1.38, def: [18, 2], as: .7, mana: 7, d: "7 PP par attaque et 2 PP par seconde, attaque à distance." },
+    specialist: { n: "Spécialiste", hp: .9, atk: .8, pw: 1.15, def: [20, 2], as: .7, mana: 0, d: "Ne gagne pas de PP en attaquant : sa jauge se remplit toute seule." }
+  };
+  const RANGED = { marksman: 1, caster: 1, specialist: 1 }, FVAMP = [8, 8, 8, 10, 12, 15, 18, 20];
+  const HPB = [620, 720, 830, 980, 1150], ATB = [46, 50, 55, 62, 72], PWB = [125, 145, 170, 205, 270], RKH = [1, 1.8, 3.24], RKA = [1, 1.5, 2.25];
+  const MMAX = { strike: 60, aoe: 80, nova: 70, line: 80, chain: 75, drain: 60, heal: 70, healall: 100, shield: 60, shieldhit: 70, stun: 70, sleep: 100, dot: 75, dash: 70, multi: 65, buffhit: 60, selfheal: 90, buffall: 110, metro: 100 };
   function statOf(l, rk) {
-    const b = MON[l.ids[l.ids.length - 1]].bs, avg = b.reduce((a, c) => a + c, 0) / 6, n = i => b[i] / avg, c = l.c - 1, phys = b[1] >= b[3];
-    return { hpm: Math.round(HPB[c] * (.6 + .4 * n(0)) * RKH[rk - 1] * (l.r > 1 ? .9 : 1.08)), atk: ATB[c] * (.6 + .4 * n(phys ? 1 : 3)) * RKA[rk - 1], def: Math.round(15 + 28 * n(2) + (l.r > 1 ? 0 : 10)), sdf: Math.round(15 + 28 * n(4)), as: clamp(.5 + .22 * n(5), .5, 1.05), r: l.r, phys, mmax: l.mm || MMAX[l.mv[1]] || 80 };
+    const b = MON[l.ids[l.ids.length - 1]].bs, avg = b.reduce((a, c) => a + c, 0) / 6, n = i => clamp(b[i] / avg, .5, 1.6), c = l.c - 1, phys = b[1] >= b[3], R = ROLE[l.role], d = R.def[0] + R.def[1] * c;
+    return { role: l.role, hpm: Math.round(HPB[c] * R.hp * (.88 + .12 * n(0)) * RKH[rk - 1]), atk: ATB[c] * R.atk * RKA[rk - 1], pw: PWB[c] * R.pw * RKA[rk - 1], def: Math.round(d + 8 * (n(2) - 1)), sdf: Math.round(d + 8 * (n(4) - 1)), as: clamp(R.as * (.9 + .1 * n(5)), .5, .95), r: l.r || (RANGED[l.role] ? 4 : 1), phys, mmax: l.mm || MMAX[l.mv[1]] || 80 };
   }
   const pct = v => Math.round(v * 100) + " %";
-  function mvDesc(mv, type) {
-    const p = pct(mv[2]), x = mv[3], st = type === "ice" ? "gèle" : type === "electric" ? "paralyse" : "endort", dt = type === "poison" ? "empoisonne" : "brûle";
-    return ({ strike: `Inflige ${p} de son attaque à sa cible.`, aoe: `Inflige ${p} de son attaque à sa cible et aux ennemis voisins.`, nova: `Inflige ${p} de son attaque à tous les ennemis autour de lui.`, line: `Rayon : ${p} de son attaque à tous les ennemis sur la ligne.`, chain: `${p} de son attaque, puis rebondit sur ${x} ennemis.`, drain: `Inflige ${p} de son attaque et se soigne d'autant (×${x}).`, heal: `Soigne l'allié le plus blessé (${p} de son attaque).`, healall: `Soigne tous les alliés (${p} de son attaque).`, shield: `Gagne un bouclier de ${p} de ses PV max.`, shieldhit: `Inflige ${p} de son attaque et gagne un bouclier (${pct(x)} de ses PV max).`, stun: `Inflige ${p} de son attaque et étourdit la cible ${x} s.`, sleep: `Inflige ${p} de son attaque à la cible et à ses voisins, et les ${st} ${x} s.`, dot: `Inflige ${p} de son attaque à la cible et à ses voisins, et les ${dt} ${x} s.`, dash: `Bondit sur l'ennemi le plus éloigné : ${p} de son attaque.`, multi: `Frappe ${x} fois (${p} de son attaque par coup).`, buffhit: `Inflige ${p} de son attaque et gagne ${pct(x)} d'attaque jusqu'à la fin du combat.`, selfheal: `Récupère ${p} de ses PV max.`, buffall: `Tous les alliés gagnent ${p} d'attaque et de vitesse pendant 5 s.` })[mv[1]] || "";
+  function mvDesc(mv, type, pw) {
+    const N = c => Array.isArray(pw) ? pw.map(v => Math.round(v * c)).join(" / ") : Math.round(pw * c), p = N(mv[2]), q = pct(mv[2]), x = mv[3], st = type === "ice" ? "gèle" : type === "electric" ? "paralyse" : "endort", dt = type === "poison" ? "empoisonne" : "brûle";
+    return ({ strike: `Inflige ${p} dégâts à sa cible.`, aoe: `Inflige ${p} dégâts à sa cible et aux ennemis voisins.`, nova: `Inflige ${p} dégâts à tous les ennemis autour de lui.`, line: `Rayon : ${p} dégâts à tous les ennemis sur la ligne.`, chain: `Inflige ${p} dégâts, puis rebondit sur ${x} ennemis.`, drain: `Inflige ${p} dégâts et se soigne de ${pct(x)} des dégâts infligés.`, heal: `Rend ${p} PV à l'allié le plus blessé.`, healall: `Rend ${N(mv[2] * .6)} PV à tous les alliés.`, shield: `Gagne un bouclier de ${q} de ses PV max.`, shieldhit: `Inflige ${p} dégâts et gagne un bouclier de ${pct(x)} de ses PV max.`, stun: `Inflige ${p} dégâts et étourdit la cible ${x} s.`, sleep: `Inflige ${p} dégâts à la cible et à ses voisins, et les ${st} ${x} s.`, dot: `Inflige ${p} dégâts à la cible et à ses voisins, et les ${dt} ${x} s.`, dash: `Bondit sur l'ennemi le plus éloigné et lui inflige ${p} dégâts.`, multi: `Frappe ${x} fois, ${p} dégâts par coup.`, buffhit: `Inflige ${p} dégâts et gagne ${pct(x)} d'attaque jusqu'à la fin du combat.`, selfheal: `Récupère ${q} de ses PV max.`, buffall: `Tous les alliés gagnent ${q} d'attaque et de vitesse pendant 5 s.`, metro: `Sa jauge se remplit en 4 s, puis il lance une capacité au hasard : zone, éclairs, rayon, sommeil ou soin (puissance ${p}).` })[mv[1]] || "";
   }
 
   // ---------- synergies de types ----------
   const TCNT = {}; TYPES.forEach(t => { TCNT[t] = LINES.filter(l => l.ids.some(i => MON[i].t.includes(t))).length; });
-  const SYNT = {}; TYPES.forEach(t => { const n = TCNT[t]; SYNT[t] = n <= 3 ? [2, 3] : n <= 5 ? [2, 4] : [2, 4, 6]; });
+  const SYNT = {}; TYPES.forEach(t => { const n = TCNT[t]; SYNT[t] = n <= 2 ? [2] : n <= 3 ? [2, 3] : n <= 5 ? [2, 4] : [2, 4, 6]; });
   const SYN = {
     normal: [[8, 16, 28], v => `Toute l'équipe : +${v} % de PV.`], fire: [[1, 2, 3.5], v => `Les Pokémon Feu brûlent leurs cibles : ${v} % des PV max par seconde pendant 3 s, soins réduits.`],
     water: [[4, 8, 14], v => `Toutes les 2 s, toute l'équipe gagne ${v} PP (le double pour les Pokémon Eau).`], electric: [[2, 3, 5], v => `Tous les 3 coups, les Pokémon Électrik déclenchent un éclair qui touche ${v} ennemis.`],
@@ -62,14 +72,15 @@
   let UID = 0;
   function mkU(S, side, x, T) {
     let u;
-    if (x.wild) { const m = MON[x.wild]; u = { wild: true, boss: !!x.boss, mid: x.wild, name: x.name || m.n, types: m.t, cost: x.boss ? 5 : 1, rk: 1, hpm: x.hp, atk: x.atk, def: x.boss ? 45 : 20, sdf: x.boss ? 45 : 20, as: x.as || .65, r: x.rg || 1, phys: true, mmax: x.boss ? 100 : 0, mv: x.boss ? ["Colère", "nova", 1.5] : null, it: [] }; }
-    else { const l = LINES[x.l], mid = formId(l, x.rk); u = Object.assign(statOf(l, x.rk), { l: x.l, mid, name: MON[mid].n, types: MON[mid].t, cost: l.c, rk: x.rk, mv: l.mv, it: (x.it || []).slice(), leap: !!l.leap, evo: x.rk < l.ids.length, ref: x }); }
+    if (x.wild) { const m = MON[x.wild]; u = { wild: true, role: x.boss ? "tank" : "fighter", pw: x.atk * 2.2, boss: !!x.boss, mid: x.wild, name: x.name || m.n, types: m.t, cost: x.boss ? 5 : 1, rk: 1, hpm: x.hp, atk: x.atk, def: x.boss ? 45 : 20, sdf: x.boss ? 45 : 20, as: x.as || .65, r: x.rg || 1, phys: true, mmax: x.boss ? 100 : 0, mv: x.boss ? ["Colère", "nova", 1.5] : null, it: [] }; }
+    else { const l = LINES[x.l], mid = formId(l, x.rk); u = Object.assign(statOf(l, x.rk), { l: x.l, mid, name: MON[mid].n, types: MON[mid].t, cost: l.c, rk: x.rk, mv: l.mv, it: (x.it || []).slice(), leap: l.role === "assassin", evo: x.rk < l.ids.length, ref: x }); }
     Object.assign(u, { id: ++UID, side, alive: true, ap: 1, crit: .1, critd: 1.5, vamp: 0, dodge: 0, mana: 0, sh: 0, amp: 1, red: 0, flat: 0, fx: {}, sy: {}, bf: [], next: 0, busy: 0, stun: 0, untarg: 0, burn: 0, burnV: 0, psn: 0, psnN: 0, psnV: 0, iceT: 0, hits: 0, dealt: 0, taken: 0, healed: 0, act: "idle", actT: 0, dir: side ? 0 : 4 });
     u.atype = (x.wild ? null : LINES[x.l].at) || u.types[0];
     let dm = 1;
     u.it.forEach(id => { const I = ITEM[id]; if (!I) return; const s = I.st || {}; if (I.fx) u.fx[I.fx] = 1; if (I.fx === "evio" && u.evo) dm = 2; u.hpm += s.hp || 0; u.atk *= 1 + (s.atk || 0) / 100; u.ap += (s.ap || 0) / 100; u.as *= 1 + (s.as || 0) / 100; u.mana += s.mana || 0; u.crit += (s.crit || 0) / 100; u.vamp += (s.vamp || 0) / 100; u.dodge += (s.dodge || 0) / 100; u._d = (u._d || 0) + (s.def || 0); u._s = (u._s || 0) + (s.sdf || 0); });
     u.def += (u._d || 0) * (u.fx.evio ? dm : 1); u.sdf += (u._s || 0) * (u.fx.evio ? dm : 1);
     if (u.fx.orb) u.amp *= 1.15;
+    u.mpa = ROLE[u.role].mana; if (u.role === "fighter" && !u.wild) u.vamp += FVAMP[Math.min(T.st || 1, FVAMP.length - 1)] / 100;
     // synergies de l'équipe
     const n = T.syn, has = t => u.types.includes(t) && tier(t, n[t] || 0) >= 0, v = t => tval(t, n[t] || 0);
     if (!u.wild) {
@@ -83,7 +94,7 @@
       if (has("flying")) u.dodge += v("flying") / 100;
       if (has("bug")) u.as *= 1 + v("bug") / 100;
       if (has("rock")) { u.def += v("rock"); u.flat += v("rock") / 6; }
-      if (has("dragon")) { u.atk *= 1 + v("dragon") / 100; u.hpm *= 1 + v("dragon") / 100; }
+      if (has("dragon")) { u.atk *= 1 + v("dragon") / 100; u.pw *= 1 + v("dragon") / 100; u.hpm *= 1 + v("dragon") / 100; }
       if (has("dark")) { u.crit += v("dark") / 100; u.critd += v("dark") / 100; }
       const B = T.badges || [];
       if (B.includes("xatk")) u.atk *= 1.12; if (B.includes("xdef")) { u.def += 20; u.sdf += 20; } if (B.includes("xspd")) u.as *= 1.12; if (B.includes("dire")) u.crit += .15;
@@ -94,7 +105,7 @@
     u.hp = u.hpm; u.R = side ? 3 - x.r : 4 + x.r; u.C = side ? 6 - x.c : x.c; u.pR = u.R; u.pC = u.C; u.mvp = 1;
     return u;
   }
-  const mkTeam = (units, badges) => ({ units, badges: badges || [], syn: traitsOf(units) });
+  const mkTeam = (units, badges, st) => ({ units, badges: badges || [], st: st || 1, syn: traitsOf(units) });
   function simInit(A, B, seed, rec) {
     const S = { t: 0, units: [], grid: {}, q: [], ev: [], rec: !!rec, rng: rng32(seed || 1), over: false, win: null, tick: 0, teams: [A, B], rev: [A.badges.includes("revive"), B.badges.includes("revive")] };
     [A, B].forEach((T, side) => T.units.forEach(x => { const u = mkU(S, side, x, T); while (S.grid[u.R + "," + u.C]) u.C = (u.C + 1) % COLS; S.grid[u.R + "," + u.C] = u; u.pR = u.R; u.pC = u.C; S.units.push(u); }));
@@ -126,7 +137,7 @@
     if (t.sh > 0) { const a = Math.min(t.sh, amt); t.sh -= a; amt -= a; if (a > 0) ev(S, { k: "sh", u: t.id }); }
     if (amt > 0 && t.fx.sash && !t.sashed && amt >= t.hp) { t.sashed = 1; amt = t.hp - 1; t.untarg = S.t + 1; ev(S, { k: "txt", u: t.id, s: "Ceinture Force !" }); }
     t.hp -= amt; src.dealt += amt; t.taken += amt;
-    if (!o.dot) { t.mana = Math.min(t.mmax, t.mana + Math.min(12, amt / t.hpm * 60)); t.hurtT = S.t; }
+    if (!o.dot) { if (t.role === "tank") t.mana = Math.min(t.mmax, t.mana + Math.min(15, amt / t.hpm * 80)); t.hurtT = S.t; }
     ev(S, { k: "dmg", u: t.id, v: amt, crit, m, dot: !!o.dot });
     if (!o.dot && src.alive) {
       if (src.vamp) heal(S, src, amt * src.vamp, src);
@@ -155,10 +166,11 @@
   function freeNear(S, R, C) { let best = null, bd = 99; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { if (S.grid[r + "," + c]) continue; const d = hd(r, c, R, C); if (d >= 1 && d < bd) { bd = d; best = [r, c]; } } return best; }
   function place(S, u, r, c, jump) { if (S.grid[u.R + "," + u.C] === u) delete S.grid[u.R + "," + u.C]; u.pR = u.R; u.pC = u.C; u.R = r; u.C = c; S.grid[r + "," + c] = u; u.mvp = 0; u.mvd = jump ? .28 : .3; u.jump = !!jump; }
   function cast(S, u, t) {
-    const mv = u.mv, k = mv[1], lock = .55; u.mana = u.fx.elixir ? 20 : 0; u.busy = S.t + lock; u.act = "cast"; u.actT = S.t; u.actD = lock; u.next = Math.max(u.next, S.t + lock);
+    const mv = u.mv, lock = .55; u.mana = u.fx.elixir ? 20 : 0; u.busy = S.t + lock; u.act = "cast"; u.actT = S.t; u.actD = lock; u.next = Math.max(u.next, S.t + lock);
     ev(S, { k: "cast", u: u.id, n: mv[0] });
     later(S, .3, () => {
-      if (!u.alive) return; const P = ATK(S, u) * mv[2] * u.ap, F = foes(S, u), x = mv[3], O = { move: true };
+      if (!u.alive) return; let P = u.pw * mv[2] * u.ap, x = mv[3], k = mv[1]; const F = foes(S, u), O = { move: true };
+      if (k === "metro") { const o = [["aoe", 0, 1], ["chain", 4, .9], ["line", 0, 1.1], ["sleep", 1.5, .6], ["healall", 0, 1.3]][Math.floor(S.rng() * 5)]; k = o[0]; x = o[1]; P *= o[2]; }
       if (!t.alive || !tgtable(S, t)) { t = F.filter(e => tgtable(S, e)).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (!t && !["heal", "healall", "shield", "selfheal", "buffall"].includes(k)) return; }
       const fxE = (kind, o) => ev(S, Object.assign({ k: "fx", f: kind, type: u.atype, a: u.id, b: t ? t.id : 0 }, o || {}));
       if (k === "strike") { fxE("hit"); dmg(S, u, t, P, O); }
@@ -186,7 +198,7 @@
     u.next = S.t + 1 / as; u.busy = S.t + lock; u.act = "atk"; u.actT = S.t; u.actD = lock; u.hits++;
     if (ranged) ev(S, { k: "proj", a: u.id, b: t.id, t0: S.t + lock * .5, t1: S.t + d, type: u.atype });
     later(S, d, () => {
-      if (!u.alive && !ranged) return; dmg(S, u, t, ATK(S, u), { basic: true }); if (u.alive) u.mana = Math.min(u.mmax, u.mana + 10);
+      if (!u.alive && !ranged) return; dmg(S, u, t, ATK(S, u), { basic: true }); if (u.alive) u.mana = Math.min(u.mmax, u.mana + u.mpa);
       if (u.alive && u.sy.electric && u.hits % 3 === 0) { const L = foes(S, u).sort((a, b) => dist(a, t) - dist(b, t)).slice(0, u.sy.electric); L.forEach(e => dmg(S, u, e, ATK(S, u) * .6, { type: "electric" })); if (L.length) ev(S, { k: "fx", f: "chain", a: u.id, b: L[0].id, type: "electric", ids: L.map(e => e.id) }); }
     });
   }
@@ -215,11 +227,12 @@
         if (!u.alive) continue;
       }
       if (two && u.sy.water && u.mmax) u.mana = Math.min(u.mmax, u.mana + u.sy.water);
+      if (sec && u.mmax) { if (u.role === "caster") u.mana = Math.min(u.mmax, u.mana + 2); else if (u.role === "specialist") u.mana = Math.min(u.mmax, u.mana + 25); }
       if (u.stun > S.t) { u.act = "stun"; continue; }
       if (u.busy > S.t || u.mvp < 1) continue;
       if (u.act !== "idle") { u.act = "idle"; u.actT = S.t; }
       let t = u.tgt;
-      if (!t || !tgtable(S, t) || dist(u, t) > u.r) { const F = foes(S, u).filter(e => tgtable(S, e)); if (!F.length) continue; let bd = 99; t = null; for (const e of F) { const d = dist(u, e); if (d < bd || (d === bd && e.id < t.id)) { bd = d; t = e; } } u.tgt = t; }
+      if (!t || !tgtable(S, t) || dist(u, t) > u.r) { const F = foes(S, u).filter(e => tgtable(S, e)); if (!F.length) continue; let bd = 99; t = null; for (const e of F) { const d = dist(u, e) + (e.role === "tank" ? -.3 : e.role === "assassin" ? .3 : 0); if (d < bd || (d === bd && e.id < t.id)) { bd = d; t = e; } } u.tgt = t; }
       if (dist(u, t) <= u.r) { u.face = [t.R, t.C]; if (u.mv && u.mana >= u.mmax) cast(S, u, t); else if (S.t >= u.next) attack(S, u, t); }
       else moveToward(S, u, t);
     }
@@ -278,14 +291,14 @@
       for (const k in by) if (by[k].length >= 3) { const g = by[k].sort((a, b) => (p.board.includes(b) ? 1 : 0) - (p.board.includes(a) ? 1 : 0)).slice(0, 3), keep = g[0]; g.slice(1).forEach(x => { x.it.forEach(id => { if (keep.it.length < 3) keep.it.push(id); else p.items.push(id); }); const bi = p.board.indexOf(x); if (bi >= 0) p.board.splice(bi, 1); else p.bench[p.bench.indexOf(x)] = null; }); const was = formId(LINES[keep.l], keep.rk); keep.rk++; did = { x: keep, from: was, to: formId(LINES[keep.l], keep.rk) }; (p.evos = p.evos || []).push(did); again = true; break; } }
     return did;
   }
-  function addUnit(p, l, it) { const i = p.bench.indexOf(null), x = { l, rk: 1, it: it || [], r: 0, c: 0 }; if (i >= 0) p.bench[i] = x; else if (p.board.length < cap(p)) { const f = freeCell(p, LINES[l].r > 1); x.r = f[0]; x.c = f[1]; p.board.push(x); } else { p.gold += LINES[l].c; G.pool[l]++; return null; } merge(p); return x; }
+  function addUnit(p, l, it) { const i = p.bench.indexOf(null), x = { l, rk: 1, it: it || [], r: 0, c: 0 }; if (i >= 0) p.bench[i] = x; else if (p.board.length < cap(p)) { const f = freeCell(p, !!RANGED[LINES[l].role]); x.r = f[0]; x.c = f[1]; p.board.push(x); } else { p.gold += LINES[l].c; G.pool[l]++; return null; } merge(p); return x; }
   function freeCell(p, back) { const rows = back ? [3, 2, 1, 0] : [0, 1, 2, 3], cols = [3, 2, 4, 1, 5, 0, 6]; for (const r of rows) for (const c of cols) if (!p.board.some(x => x.r === r && x.c === c)) return [r, c]; return [0, 0]; }
   function buy(p, i) {
     const k = p.shop[i]; if (k == null) return false; const l = LINES[k]; if (p.gold < l.c) return false;
     const full = p.bench.indexOf(null) < 0, pair = owned(p).filter(x => x.l === k && x.rk === 1).length + p.shop.filter((s, j) => s === k && j !== i).length * 0 >= 2;
     if (full && !pair && p.board.length >= cap(p)) return false;
     p.gold -= l.c; p.shop[i] = null;
-    if (full && !pair) { const f = freeCell(p, l.r > 1); p.board.push({ l: k, rk: 1, it: [], r: f[0], c: f[1] }); }
+    if (full && !pair) { const f = freeCell(p, !!RANGED[l.role]); p.board.push({ l: k, rk: 1, it: [], r: f[0], c: f[1] }); }
     else if (full) { const x = { l: k, rk: 1, it: [], r: 0, c: 0 }; p.bench.push(x); merge(p); p.bench = p.bench.filter((b, j) => j < 9 || b).slice(0, 9); while (p.bench.length < 9) p.bench.push(null); }
     else { p.bench[p.bench.indexOf(null)] = { l: k, rk: 1, it: [], r: 0, c: 0 }; merge(p); }
     return true;
@@ -325,7 +338,7 @@
   function arrange(p) {
     const all = owned(p).sort((a, b) => LINES[b.l].c * Math.pow(3, b.rk - 1) * 1.01 - LINES[a.l].c * Math.pow(3, a.rk - 1)), n = cap(p);
     p.board = all.slice(0, n); const rest = all.slice(n); p.bench = Array(9).fill(null); rest.slice(0, 9).forEach((x, i) => { p.bench[i] = x; }); rest.slice(9).forEach(x => { p.gold += sellVal(x); G.pool[x.l] += Math.pow(3, x.rk - 1); p.items.push(...x.it); });
-    const fr = p.board.filter(x => LINES[x.l].r <= 1 && !LINES[x.l].leap), bk = p.board.filter(x => !fr.includes(x)), cols = [3, 2, 4, 1, 5, 0, 6];
+    const fr = p.board.filter(x => !RANGED[LINES[x.l].role]).sort((a, b) => (LINES[a.l].role === "tank" ? 0 : 1) - (LINES[b.l].role === "tank" ? 0 : 1)), bk = p.board.filter(x => !fr.includes(x)), cols = [3, 2, 4, 1, 5, 0, 6];
     fr.forEach((x, i) => { x.r = i < 7 ? 0 : 1; x.c = cols[i % 7]; }); bk.forEach((x, i) => { x.r = i < 7 ? 3 : 2; x.c = cols[i % 7]; });
   }
   function botTurn(p) {
@@ -344,7 +357,7 @@
     p.evos = [];
   }
   // ---------- déroulement d'une manche ----------
-  const teamOf = p => mkTeam(p.board.map(x => ({ l: x.l, rk: x.rk, it: x.it.slice(), r: x.r, c: x.c, ref: x })), p.badges);
+  const teamOf = p => mkTeam(p.board.map(x => ({ l: x.l, rk: x.rk, it: x.it.slice(), r: x.r, c: x.c, ref: x })), p.badges, G.info.st);
   function pveTeam(inf) {
     const U = [], put = (id, n, o) => { for (let i = 0; i < n; i++) U.push(Object.assign({ wild: id, r: 0, c: 0 }, o)); };
     if (inf.boss != null) { const B = SET.boss[inf.boss], m = 1 + inf.over * .6; put(B.id, 1, { boss: 1, name: B.name, hp: Math.round(B.hp * m), atk: B.atk * m, rg: B.r, as: .7 }); B.adds.forEach(([id, n]) => put(id, n, { hp: 500 + 250 * inf.st, atk: 40 + 12 * inf.st })); }
@@ -381,5 +394,5 @@
   }
   function resolveOthers(mine) { G.fights.forEach(f => { if (f === mine) return; const S = simRun(f.A, f.B, f.seed); f.S = S; resolveFight(f, S); }); }
 
-  W.PokeCore = { TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
+  W.PokeCore = { ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
 })();
