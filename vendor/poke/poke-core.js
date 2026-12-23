@@ -323,8 +323,8 @@
   function load(str) { let o; try { o = JSON.parse(str); } catch (_) { return null; } if (!o || o.v !== SAVEV || !o.players || o.multi) return null; G = o; G.rng = grng; G.me = G.players[0]; G.info = roundInfo(G.round); G.phase = "plan"; G.players.forEach(p => { p.evos = []; }); return G; }
   // côté invité en multijoueur : copie locale de la partie, reçue de l'hôte
   function setG(o, cid) { G = o; G.rng = grng; G.rs = (Date.now() ^ (Math.random() * 1e9)) | 0; G.multi = true; G.info = roundInfo(G.round); G.me = G.players.find(p => p.cid === cid) || null; return G; }
-  function recount() { SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; }); G.players.forEach(p => { if (p.dead) return; owned(p).forEach(x => { if (!LINES[x.l].multi) G.pool[pk(x.l)] = Math.max(0, G.pool[pk(x.l)] - Math.pow(3, x.rk - 1)); }); }); }
-  function applyState(p, st) { ["board", "bench", "items", "gold", "lvl", "xp", "shop", "badges", "free", "hero", "ratt", "ch1", "ch2", "orbs"].forEach(k => { if (st[k] !== undefined) p[k] = st[k]; }); p.choices = []; p.evos = []; }
+  function recount() { SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; }); G.players.forEach(p => { if (p.dead) return; owned(p).forEach(x => { if (!LINES[x.l].multi) G.pool[pk(x.l)] = Math.max(0, G.pool[pk(x.l)] - Math.pow(3, x.rk - 1)); }); if (p.ratt == null) p.shop.forEach(k => { if (k != null) G.pool[k] = Math.max(0, G.pool[k] - 1); }); }); }
+  function applyState(p, st) { ["board", "bench", "items", "gold", "lvl", "xp", "shop", "badges", "free", "hero", "ratt", "ch1", "ch2", "orbs", "lock"].forEach(k => { if (st[k] !== undefined) p[k] = st[k]; }); p.choices = []; p.evos = []; }
   const pick = (L, R) => L[Math.floor(R() * L.length)];
   const shuf = (L, R) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
   const newPlayer = (id, name, bot) => ({ id, name, bot, hp: 100, gold: 0, lvl: 1, xp: 0, board: [], bench: Array(9).fill(null), items: [], shop: [], streak: 0, badges: [], choices: [], dead: false, place: 0, free: 0, last: null });
@@ -404,11 +404,11 @@
   }
   function roundStart() {
     G.round++; G.info = roundInfo(G.round); G.phase = "plan"; const inf = G.info;
-    if (G.multi) { G.players.forEach(p => { p.shop = []; }); recount(); }
+    if (G.multi) { G.players.forEach(p => { if (!p.lock || p.bot || p.ratt != null) p.shop = []; }); recount(); }
     G.players.forEach(p => {
       if (p.dead) return;
       if (G.round > 0) { p.gold += income(p, G.round); addXp(p, 2 + (p.badges.includes("bell") ? 2 : 0)); owned(p).forEach(x => x.it.forEach(id => { if (id === "egg") addXp(p, 2); if (id === "nugget") p.gold++; })); } else p.gold = 2;
-      p.free = p.badges.includes("ball") ? 1 : 0; rollShop(p);
+      p.free = p.badges.includes("ball") ? 1 : 0; if (!p.lock || p.bot) rollShop(p);
       if (BADGER.includes(G.round)) { const all = Object.keys(BADGE).filter(b => !p.badges.includes(b) && badgeOK(p, b)), her = all.filter(b => BADGE[b][3] && BADGE[b][3].hero), rest = shuf(all.filter(b => !her.includes(b)), G.rng); p.choices.push({ k: "badge", opts: her.length && G.rng() < .6 ? [pick(her, G.rng)].concat(rest.slice(0, 2)) : rest.slice(0, 3) }); }
       if (p.bot) ligueCheck(p);
       if (p.bot) for (let k = p.items.length - 1; k >= 0; k--) if (ITEM[p.items[k]].anvil) { openAnvil(p, k); }

@@ -136,6 +136,13 @@ body.pk-on{overflow:hidden}
 .pk-avs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
 .pk-avb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:14px;border:2px solid #ffffff1f;background:#ffffff0d}.pk-avb:hover{background:#ffffff1f}.pk-avb.on{border-color:#ffd84a;background:#ffd84a22}
 .pk-avb canvas{width:96px;height:96px;image-rendering:pixelated}.pk-b.sel{background:#ffd84a;color:#2a1c00;border-color:#fff3}
+.pk-carbar{pointer-events:none}
+.pk-carlist{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;z-index:3;max-width:98%;background:#0d1424cc;border-radius:14px;padding:5px}
+.pk-carlist button{position:relative;border:2px solid var(--c);border-radius:10px;background:#141d33;padding:2px;display:block;line-height:0}.pk-carlist button.sel{outline:2px solid #ffe066;outline-offset:1px}.pk-carlist button.tk{opacity:.25}
+.pk-carlist .pk-ii{position:absolute;right:-5px;bottom:-5px;background:#0d1424;border-radius:50%;width:18px;height:18px}
+.pk-banner.vs{top:11%;font-size:15px;padding:8px 16px}.pk-banner.vs .pk-notes{font-size:12px;margin-top:3px}
+.pk-rr{display:flex;gap:4px}.pk-rr .pk-b:first-child{flex:1}.pk-b.lk{background:#ffd84a33;border-color:#ffd84a}
+@media (max-width:860px){.pk-info{left:6px;right:6px;top:38px;width:auto;max-height:58%;overflow:auto}.pk-carbar{font-size:12px;padding:4px 10px}.pk-carbar div{display:none}.pk-card{overflow:hidden}.pk-ct{max-width:100%}.pk-ct .pk-ty{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:7.5px!important}}
 /* place conseillée */
 .pk-posb{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:5px;color:#1a1200;background:#ffb35c;margin-right:4px;white-space:nowrap}.pk-posb.b{background:#8fc7ff;color:#06203a}
 .pk-card .pk-posb{position:absolute;left:9px;bottom:6px;width:56px;text-align:center;margin:0;border-radius:0 0 8px 8px;padding:1px 0}

@@ -197,6 +197,7 @@
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(UI.bgc, 0, 0); cx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); cx.imageSmoothingEnabled = false;
     const dt = Math.min(.1, (now - (UI.last || now)) / 1000); UI.last = now; const sc = who() !== G.me;
     if (G.multi && G.phase === "plan" && !UI.sim) { const left = Math.max(0, Math.ceil((UI.deadline - Date.now()) / 1000)), el = $("#pk-timer"); if (el && el.textContent !== String(left)) { el.textContent = left; el.classList.toggle("low", left <= 5); } if (left <= 0 && !UI.locked) netReady(); }
+    if (G.phase === "post" && UI.postAt) { const left = Math.ceil((UI.postAt - Date.now()) / 1000), go = $("#pk-go"), tx = "Manche suivante (" + Math.max(0, left) + ")"; if (go && go.textContent !== tx) go.textContent = tx; if (left <= 0 && !$(".pk-modal") && !UI.drag && !UI.idrag) nextRound(); }
     if (!sc && !$(".pk-cine")) drawAv(now, dt);
     if (UI.car) return drawCar(now);
     if (UI.sim) {
@@ -215,7 +216,7 @@
   }
   function close() { netLeave(); cancelAnimationFrame(raf); raf = 0; if (UI.ro) { UI.ro.disconnect(); UI.ro = null; } W.removeEventListener("resize", onResize); W.removeEventListener("keydown", onKey); W.removeEventListener("pointermove", itMove); W.removeEventListener("pointerup", itUp); W.removeEventListener("pointercancel", itUp); if (root) root.remove(); root = null; cv = null; G = null; UI.sim = null; document.body.classList.remove("pk-on"); }
   const onResize = () => { if (cv) layout(); };
-  function onKey(e) { if (!root || !G || G.phase !== "plan" || UI.locked || !$("#pk-round") || $(".pk-modal") || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === " ") { e.preventDefault(); go(); } else if (k === "d") act(() => P.reroll(G.me)); else if (k === "f") act(() => P.buyXp(G.me)); else if (k === "e" && UI.sel) sellSel(); }
+  function onKey(e) { if (!root || !G || (G.phase !== "plan" && G.phase !== "post") || UI.locked || !$("#pk-round") || $(".pk-modal") || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === " ") { e.preventDefault(); go(); } else if (k === "d") act(() => P.reroll(G.me)); else if (k === "f") act(() => P.buyXp(G.me)); else if (k === "e" && UI.sel) sellSel(); }
   function menu() {
     cancelAnimationFrame(raf); raf = 0; G = null; UI.sim = null; netLeave(); const sv = peekSave();
     root.innerHTML = `<div class="pk-menu"><button class="pk-b ghost pk-quit" data-a="quit">✕ Quitter</button>
@@ -289,7 +290,7 @@
     cancelAnimationFrame(raf); const old = root.querySelector(".pk-cine"); if (old) old.remove();
     const box = document.createElement("div"); box.className = "pk-cine"; box.innerHTML = `<canvas></canvas><div class="pk-cbar"><span class="pk-cdots"></span><button class="pk-b small" data-c="next">Suivant ›</button><button class="pk-b small ghost" data-c="skip">Passer</button></div><div class="pk-cend" hidden><button class="pk-b" data-c="replay">Revoir l'animation</button><button class="pk-b big" data-c="close">Continuer</button></div>`; root.appendChild(box);
     const c = box.querySelector("canvas"), g = c.getContext("2d"), dpr = Math.min(2, W.devicePixelRatio || 1), team = sum.team.filter(x => LINES[x.l]).slice(0, 9), TT = awards(team), fmt = v => Math.round(v).toLocaleString("fr-FR");
-    const scenes = [{ k: "intro", d: 3 }].concat(team.map((x, i) => ({ k: "mon", d: 4.2 + .5 * Math.min(x.rk, LINES[x.l].ids.length), x, i })), [{ k: "end", d: 1e9 }]);
+    const scenes = [{ k: "intro", d: 3 }].concat(team.map((x, i) => ({ k: "mon", d: 4.2 + .5 * Math.min(x.rk, LINES[x.l].ids.length), x, i })).reverse(), [{ k: "end", d: 1e9 }]);
     let si = 0, t0 = performance.now(), Wd = 0, Hd = 0;
     const dots = () => { box.querySelector(".pk-cdots").innerHTML = scenes.map((_, i) => `<i class="${i === si ? "on" : i < si ? "done" : ""}"></i>`).join(""); };
     const go = i => { si = Math.max(0, Math.min(scenes.length - 1, i)); t0 = performance.now(); const end = scenes[si].k === "end"; box.querySelector(".pk-cend").hidden = !end; box.querySelector(".pk-cbar").hidden = end; dots(); sfx(end ? (sum.place <= 4 ? "win" : "lose") : scenes[si].k === "mon" ? "place" : "go"); };
@@ -343,8 +344,9 @@
   }
   // ---------- carrousel ----------
   function carBar() {
-    const el = $("#pk-carbar"), C = UI.car; if (!el) return; if (!C) { el.hidden = true; return; } const cur = C.done ? null : C.order[C.turn], mine = cur === G.me.id, nm = id => (G.players.find(p => p.id === id) || {}).name || "?";
+    const el = $("#pk-carbar"), ls = $("#pk-carlist"), C = UI.car; if (!el) return; if (!C) { el.hidden = true; if (ls) ls.hidden = true; return; } const cur = C.done ? null : C.order[C.turn], mine = cur === G.me.id, nm = id => (G.players.find(p => p.id === id) || {}).name || "?";
     el.hidden = false; el.innerHTML = `<b>Carrousel</b> <span class="${mine ? "me" : ""}">${C.done ? "terminé" : mine ? "à toi de choisir ! <em id=\"pk-cart\"></em>" : "tour de " + esc(nm(cur))}</span><div>${C.order.map((id, i) => `<i class="${i < C.turn ? "done" : i === C.turn && !C.done ? "on" : ""} ${id === G.me.id ? "me" : ""}">${esc(nm(id))}</i>`).join("")}</div>`;
+    if (ls) { ls.hidden = false; ls.innerHTML = C.opts.map((o, i) => `<button class="${o.by != null ? "tk" : ""} ${UI.carSel === i ? "sel" : ""}" data-car="${i}" style="--c:${COSTC[LINES[o.l].c]}" ${o.by != null ? "disabled" : ""}>${portrait(LINES[o.l].ids[0], 36)}${itemImg(o.it, "s")}</button>`).join(""); }
   }
   function carStart() { if (!G.car || G.car.done) return false; UI.carSel = null; carStep(); return true; }
   function carStep() {   // partie solo, ou hôte en multijoueur
@@ -356,8 +358,9 @@
   function carChoose(i) { const C = UI.car; if (!C || C.done || C.order[C.turn] !== G.me.id || !C.opts[i] || C.opts[i].by != null) return; sfx("buy"); if (G.multi && !NET.host) { send({ t: "carpick", cid: NET.cid, i }); return; } clearTimeout(UI.carTm); P.carPick(G.me.id, i); UI.carSel = null; carStep(); }
   function drawCar(now) {
     const L = UI.L, C = UI.car, t = now / 1000, n = C.opts.length, mx = L.ox + L.bw / 2, my = L.oy + L.hw * 2.9, rx = L.hw * 2.7, ry = L.hw * 1.8, list = []; UI.carPos = [];
+    const myT = !C.done && C.order[C.turn] === G.me.id, dtc = Math.min(.1, (now - (UI.carNow || now)) / 1000); UI.carNow = now; UI.carAng = (UI.carAng || 0) + dtc * (myT ? 0 : .3);
     const left = Math.max(0, Math.ceil((UI.carDl - Date.now()) / 1000)), el = $("#pk-cart"); if (el && el.textContent !== String(left)) el.textContent = left;
-    C.opts.forEach((o, i) => { const a = t * .3 + i / n * 6.283, x = mx + Math.cos(a) * rx, y = my + Math.sin(a) * ry, id = LINES[o.l].ids[0], taken = o.by != null; UI.carPos[i] = taken ? null : [x, y];
+    C.opts.forEach((o, i) => { const a = UI.carAng + i / n * 6.283, x = mx + Math.cos(a) * rx, y = my + Math.sin(a) * ry, id = LINES[o.l].ids[0], taken = o.by != null; UI.carPos[i] = taken ? null : [x, y];
       list.push({ y, f: () => { if (UI.carSel === i && !taken) { cx.strokeStyle = "#ffe066"; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(x, y + 2 * L.z, 14 * L.z, 6 * L.z, 0, 0, 7); cx.stroke(); }
         drawMon(id, taken ? "Idle" : "Walk", dirOf(-Math.sin(a) * rx, Math.cos(a) * ry), x, y, L.z, { loop: t + i * .3, alpha: taken ? .25 : 1 });
         if (taken) label("pris par " + ((G.players.find(p => p.id === o.by) || {}).name || "?"), x, y - L.hw * .55, "#9fb0cc", Math.max(10, L.hw * .14), true);
@@ -392,7 +395,7 @@
     cancelAnimationFrame(raf); UI.sim = null; UI.mine = null; UI.sel = null; UI.selItem = null; UI.fx = []; UI.txt = []; UI.fade = {}; UI.hit = {}; UI.evo = []; UI.last = 0; avReset(); UI.lastSim = null; UI.dmgFoe = false; UI.scout = null; UI.locked = false; UI.flip = false; UI.mySide = 0; UI.speed = 1;
     root.innerHTML = `<div class="pk-game">
       <div class="pk-top"><button class="pk-b ghost small" data-a="leave">✕</button><div class="pk-round" id="pk-round"></div><div class="pk-dots" id="pk-dots"></div><div class="pk-timer" id="pk-timer" ${G.multi ? "" : "hidden"}></div><span class="pk-sp"></span><div class="pk-hpme" id="pk-hpme"></div><button class="pk-b small" data-a="mute" id="pk-mute" title="Son">${SF.vol ? "🔊" : "🔇"}</button><button class="pk-b small pk-plb" data-a="pl">Joueurs</button>${G.multi ? "" : `<button class="pk-b small" data-a="speed" id="pk-speed">×1</button>`}</div>
-      <div class="pk-mid"><aside class="pk-syn" id="pk-syn"></aside><div class="pk-stage"><canvas id="pk-cv"></canvas><div class="pk-scout" id="pk-scout" hidden></div><div class="pk-carbar" id="pk-carbar" hidden></div><div class="pk-info" id="pk-info" hidden></div><div class="pk-banner" id="pk-banner" hidden></div></div><aside class="pk-pl" id="pk-pl"><div id="pk-pl-list"></div><div class="pk-dmgbox" id="pk-dmg"></div></aside></div>
+      <div class="pk-mid"><aside class="pk-syn" id="pk-syn"></aside><div class="pk-stage"><canvas id="pk-cv"></canvas><div class="pk-scout" id="pk-scout" hidden></div><div class="pk-carbar" id="pk-carbar" hidden></div><div class="pk-carlist" id="pk-carlist" hidden></div><div class="pk-info" id="pk-info" hidden></div><div class="pk-banner" id="pk-banner" hidden></div></div><aside class="pk-pl" id="pk-pl"><div id="pk-pl-list"></div><div class="pk-dmgbox" id="pk-dmg"></div></aside></div>
       <div class="pk-inv" id="pk-inv"></div>
       <div class="pk-bot"><div class="pk-eco" id="pk-eco"></div><div class="pk-shop" id="pk-shop"></div><button class="pk-b go" data-a="go" id="pk-go">Combat !</button></div></div>`;
     cv = $("#pk-cv"); cx = cv.getContext("2d");
@@ -407,15 +410,15 @@
   const phaseName = () => { const i = G.info; return i.boss != null ? "Boss : " + (P.boss ? MON[P.boss.id].n : "?") : i.pve != null ? "Pokémon sauvages" : "Combat de dresseurs"; };
   function drawTop() {
     const i = G.info, me = G.me, opp = UI.mine && (UI.flip ? UI.mine.a : UI.mine.b);
-    $("#pk-round").innerHTML = `<b>${i.st}-${i.k}</b> <span>${UI.sim ? (UI.mine.spect ? esc(UI.mine.a.name) + " contre " + esc(UI.mine.b ? UI.mine.b.name : phaseName()) : opp ? "contre " + esc(opp.name) : phaseName()) : "Préparation · " + (P.nextFoe(me) ? "prochain adversaire : " + esc(P.nextFoe(me).name) : phaseName())}</span>`;
+    $("#pk-round").innerHTML = `<b>${i.st}-${i.k}</b> <span>${UI.sim ? (UI.mine.spect ? esc(UI.mine.a.name) + " contre " + esc(UI.mine.b ? UI.mine.b.name : phaseName()) : opp ? "contre " + esc(opp.name) : phaseName()) : G.phase === "post" ? "Combat terminé · ta boutique reste ouverte quelques secondes" : "Préparation · " + (P.nextFoe(me) ? "prochain adversaire : " + esc(P.nextFoe(me).name) : phaseName())}</span>`;
     $("#pk-dots").innerHTML = Array.from({ length: i.n }, (_, k) => { const inf = P.roundInfo(G.round - (i.k - 1) + k); return `<i class="${k + 1 === i.k ? "on" : k + 1 < i.k ? "done" : ""} ${inf.boss != null ? "boss" : inf.pve != null ? "pve" : ""}" title="${inf.boss != null ? "Boss" : inf.pve != null ? "Pokémon sauvages" : "Combat de dresseurs"}"></i>`; }).join("");
     $("#pk-hpme").innerHTML = `<span class="pk-heart">♥</span> <b>${Math.max(0, me.hp)}</b>`;
     const go = $("#pk-go"), tm = $("#pk-timer"); if (tm) tm.hidden = !(G.multi && G.phase === "plan" && !UI.sim);
-    go.disabled = !!UI.sim || UI.locked || G.phase !== "plan"; go.textContent = me.dead ? "Éliminé" : UI.sim ? "Combat en cours" : G.multi ? (UI.locked ? "Prêt ✓" : "Prêt") : "Combat !";
+    go.disabled = !!UI.sim || UI.locked || (G.phase !== "plan" && G.phase !== "post"); go.textContent = me.dead ? "Éliminé" : G.phase === "post" ? "Manche suivante" : UI.sim ? "Combat en cours" : G.multi ? (UI.locked ? "Prêt ✓" : "Prêt") : "Combat !";
   }
   function drawSyn() {
     const n = P.traitsOf(who().board, who().badges), L = Object.keys(n).sort((a, b) => (P.tier(b, n[b]) - P.tier(a, n[a])) || n[b] - n[a]);
-    $("#pk-syn").innerHTML = L.length ? L.map(t => { const ti = P.tier(t, n[t]), T = SYNT[t]; return `<div class="pk-sy ${ti >= 0 ? "on" : ""}" data-syn="${t}" style="--c:${TCOL[t]}"><b class="pk-syn-n">${n[t]}</b><div><span>${TFR[t]}</span><small>${T.map((v, i) => `<i class="${i <= ti ? "ok" : ""}">${v}</i>`).join(" · ")}</small></div></div>`; }).join("") : `<p class="pk-note">${who() === G.me ? "Place des Pokémon sur le terrain : leurs types s'additionnent ici." : "Aucun Pokémon sur ce terrain."}</p>`;
+    $("#pk-syn").innerHTML = L.length ? L.map(t => { const ti = P.tier(t, n[t]), T = SYNT[t]; return `<div class="pk-sy ${ti >= 0 ? "on" : ""}" data-syn="${t}" style="--c:${TCOL[t]}"><b class="pk-syn-n">${n[t]}</b><div><span>${TFR[t]}</span><small>${T.map((v, i) => `<i class="${i <= ti ? "ok" : ""}">${v}</i>`).join(" · ")}</small></div></div>`; }).join("") : `<p class="pk-note">${who() === G.me ? "Place des Pokémon sur le terrain : leurs synergies s'additionnent ici." : "Aucun Pokémon sur ce terrain."}</p>`;
   }
   function drawPlayers() {
     const L = G.players.slice().sort((a, b) => (a.dead ? 1 : 0) - (b.dead ? 1 : 0) || b.hp - a.hp || a.place - b.place);
@@ -463,7 +466,7 @@
     else { const idx = +key, id = me.items[idx], had = x.it.slice(), rk0 = x.rk, ok = id && act(() => P.giveItem(me, x, idx)); if (!ok) { sfx("err"); if (id) note(ITEM[id].use === "champ" ? "Ce Pokémon est déjà ton Champion." : ITEM[id].use ? "Ce Pokémon est déjà au rang maximum." : "Ce Pokémon porte déjà 3 objets."); } else { const made = x.it.find(o => !had.includes(o) && o !== id); if (made) { sfx("star"); banner(`${itemImg(made)} <b>${esc(ITEM[made].n)}</b><br><small>${esc(statTxt(ITEM[made]))}</small>`, "evo", 3200); } else if (x.rk === rk0) sfx("place"); } }
     UI.selItem = null; drawInv(); drawInfo();
   }
-  function itDown(e) { const b = e.target.closest && e.target.closest(".pk-it"); if (!b || !G || UI.locked || UI.sim || G.phase !== "plan" || who() !== G.me || $(".pk-modal")) return; UI.idrag = { key: b.dataset.item, sx: e.clientX, sy: e.clientY, on: false, el: null }; }
+  function itDown(e) { const b = e.target.closest && e.target.closest(".pk-it"); if (!b || !G || UI.locked || UI.sim || (G.phase !== "plan" && G.phase !== "post") || who() !== G.me || $(".pk-modal")) return; UI.idrag = { key: b.dataset.item, sx: e.clientX, sy: e.clientY, on: false, el: null }; }
   function hintAt(e, h) { let el = $(".pk-hint"); if (!h) { if (el) el.remove(); return; } if (!el) { el = document.createElement("div"); el.className = "pk-hint"; root.appendChild(el); } el.innerHTML = h; el.style.left = Math.min(W.innerWidth - 250, Math.max(6, e.clientX + 14)) + "px"; el.style.top = Math.max(6, e.clientY - 70) + "px"; }
   function itMove(e) {
     const d = UI.idrag; if (!d || !root || !G) return;
@@ -484,7 +487,7 @@
   }
   function drawEco() {
     const p = G.me, need = P.XPN[p.lvl - 1], inc = P.income(p, G.round + 1);
-    $("#pk-eco").innerHTML = `<div class="pk-gold" title="Revenu de la prochaine manche : ${inc} or"><i class="pk-coin"></i><b>${p.gold}</b><small>+${inc}</small></div><div class="pk-lvl"><span>Niveau <b>${p.lvl}</b> · ${p.board.length}/${P.cap(p)} sur le terrain</span><div class="pk-xpb"><i style="width:${p.lvl >= 9 ? 100 : p.xp / need * 100}%"></i></div><small>${p.lvl >= 9 ? "niveau max" : p.xp + " / " + need + " exp."}</small></div><button class="pk-b small" data-a="xp" ${p.gold < 4 || p.lvl >= 9 || UI.sim ? "disabled" : ""}>Exp. <i class="pk-coin"></i>4</button><button class="pk-b small" data-a="roll" ${(p.gold < 2 && !p.free) || UI.sim ? "disabled" : ""}>Relancer <i class="pk-coin"></i>${p.free ? 0 : 2}</button>`;
+    $("#pk-eco").innerHTML = `<div class="pk-gold" title="Revenu de la prochaine manche : ${inc} or"><i class="pk-coin"></i><b>${p.gold}</b><small>+${inc}</small></div><div class="pk-lvl"><span>Niveau <b>${p.lvl}</b> · ${p.board.length}/${P.cap(p)} sur le terrain</span><div class="pk-xpb"><i style="width:${p.lvl >= 9 ? 100 : p.xp / need * 100}%"></i></div><small>${p.lvl >= 9 ? "niveau max" : p.xp + " / " + need + " exp."}</small></div><button class="pk-b small" data-a="xp" ${p.gold < 4 || p.lvl >= 9 || UI.sim ? "disabled" : ""}>Exp. <i class="pk-coin"></i>4</button><span class="pk-rr"><button class="pk-b small" data-a="roll" ${(p.gold < 2 && !p.free) || UI.sim ? "disabled" : ""}>Relancer <i class="pk-coin"></i>${p.free ? 0 : 2}</button><button class="pk-b small ${p.lock ? "lk" : ""}" data-a="lock" title="${p.lock ? "Boutique verrouillée : elle ne changera pas à la prochaine manche" : "Verrouiller la boutique pour la garder à la prochaine manche"}">${p.lock ? "🔒" : "🔓"}</button></span>`;
   }
   function drawShop() {
     const p = G.me, own = P.owned(p);
@@ -500,14 +503,15 @@
   const note = s => { if (API.toast) API.toast(s); else { const b = $("#pk-banner"); if (!b) return; b.innerHTML = `<span>${esc(s)}</span>`; b.hidden = false; b.className = "pk-banner note"; clearTimeout(note.t); note.t = setTimeout(() => { b.hidden = true; }, 1800); } };
   function evoCheck() { const p = G.me; if ((p.evos || []).length) sfx("star"); (p.evos || []).forEach(e => { UI.evo.push({ x: e.x, t0: performance.now() }); if (e.from !== e.to) banner(`${MON[e.from].n} évolue en <b>${MON[e.to].n}</b> !`, "evo"); else banner(`${MON[e.to].n} passe au rang ${e.x.rk} !`, "evo"); }); p.evos = []; }
   function banner(h, cls, ms) { const b = $("#pk-banner"); if (!b) return; b.innerHTML = `<span>${h}</span>`; b.className = "pk-banner " + (cls || ""); b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { if (b) b.hidden = true; }, ms || 1900); }
-  function act(fn) { if (!G || G.phase !== "plan" || UI.sim || UI.locked || who() !== G.me) return; const r = fn(); evoCheck(); drawAll(); return r; }
+  function act(fn) { if (!G || (G.phase !== "plan" && G.phase !== "post") || UI.sim || UI.locked || who() !== G.me) return; const r = fn(); evoCheck(); drawAll(); return r; }
   function sellSel() { const x = UI.sel; if (!x) return; act(() => P.sell(G.me, x)); sfx("sell"); UI.sel = null; drawInfo(); }
   function onClick(e) {
     const t = e.target, a = (t.closest("[data-a]") || {}).dataset;
     if (t.closest("[data-pick]")) return pickChoice(+t.closest("[data-pick]").dataset.pick);
     const pop = t.closest(".pk-pop"); if (pop) { const gi = t.closest("[data-gi]"); if (gi) { const I = ITEM[gi.dataset.gi]; pop.querySelectorAll(".pk-gcell.on").forEach(c => c.classList.remove("on")); gi.classList.add("on"); pop.querySelector("#pk-gdet").innerHTML = `${itemImg(I.id, "big")}<div><b>${esc(I.n)}</b><p>${esc(statTxt(I))}</p><small>${itemImg(I.mk[0], "s")} ${esc(ITEM[I.mk[0]].n)} + ${itemImg(I.mk[1], "s")} ${esc(ITEM[I.mk[1]].n)}</small></div>`; } else if (t === pop || t.closest("[data-x]")) pop.remove(); return; }
+    const cb = t.closest("[data-car]"); if (cb) { UI.carSel = +cb.dataset.car; drawInfo(); carBar(); return; }
     const dt = t.closest("[data-dtab]"); if (dt) { if (dt.dataset.dtab === "foe") UI.dmgFoe = !UI.dmgFoe; else UI.dmgTab = dt.dataset.dtab; return drawDmg(); }
-    if (a) { if (a.a === "leave") { if (G.phase === "over" || confirm(G.multi ? "Quitter la partie multijoueur ?" : "Quitter ? La partie est sauvegardée, tu pourras la reprendre.")) menu(); } else if (a.a === "unscout") { UI.scout = null; UI.sel = null; drawAll(); } else if (a.a === "pl") $(".pk-game").classList.toggle("pl-open"); else if (a.a === "go") go(); else if (a.a === "xp") { const l0 = G.me.lvl; if (act(() => P.buyXp(G.me))) sfx(G.me.lvl > l0 ? "lvl" : "xp"); } else if (a.a === "roll") { if (act(() => P.reroll(G.me))) sfx("roll"); } else if (a.a === "sell") sellSel(); else if (a.a === "carpick") { if (UI.carSel != null) carChoose(UI.carSel); } else if (a.a === "cine") { const m = $(".pk-modal"); if (m) m.remove(); cine(UI.lastSum, () => endModal()); } else if (a.a === "unequip") { if (UI.sel) useItem("magnet", UI.sel); } else if (a.a === "iguide") itemGuide(); else if (a.a === "mute") { SF.vol = SF.vol ? 0 : 1; try { localStorage.setItem("pk_mute", SF.vol ? "0" : "1"); } catch (_) {} $("#pk-mute").textContent = SF.vol ? "🔊" : "🔇"; sfx("place"); } else if (a.a === "info-x") { UI.sel = null; UI.selU = null; drawInfo(); } else if (a.a === "speed") { UI.speed = UI.speed === 1 ? 2 : UI.speed === 2 ? 4 : 1; $("#pk-speed").textContent = "×" + UI.speed; } else if (a.a === "again") start(UI.diff); else if (a.a === "menu") menu(); return; }
+    if (a) { if (a.a === "leave") { if (G.phase === "over" || confirm(G.multi ? "Quitter la partie multijoueur ?" : "Quitter ? La partie est sauvegardée, tu pourras la reprendre.")) menu(); } else if (a.a === "unscout") { UI.scout = null; UI.sel = null; drawAll(); } else if (a.a === "pl") $(".pk-game").classList.toggle("pl-open"); else if (a.a === "go") go(); else if (a.a === "xp") { const l0 = G.me.lvl; if (act(() => P.buyXp(G.me))) sfx(G.me.lvl > l0 ? "lvl" : "xp"); } else if (a.a === "roll") { if (act(() => P.reroll(G.me))) sfx("roll"); } else if (a.a === "sell") sellSel(); else if (a.a === "lock") { if (G.me && !G.me.dead) { G.me.lock = !G.me.lock; sfx("place"); drawEco(); note(G.me.lock ? "Boutique verrouillée : tu la retrouveras à la prochaine manche." : "Boutique déverrouillée."); if (!G.multi) saveGame(); } } else if (a.a === "carpick") { if (UI.carSel != null) carChoose(UI.carSel); } else if (a.a === "cine") { const m = $(".pk-modal"); if (m) m.remove(); cine(UI.lastSum, () => endModal()); } else if (a.a === "unequip") { if (UI.sel) useItem("magnet", UI.sel); } else if (a.a === "iguide") itemGuide(); else if (a.a === "mute") { SF.vol = SF.vol ? 0 : 1; try { localStorage.setItem("pk_mute", SF.vol ? "0" : "1"); } catch (_) {} $("#pk-mute").textContent = SF.vol ? "🔊" : "🔇"; sfx("place"); } else if (a.a === "info-x") { UI.sel = null; UI.selU = null; drawInfo(); } else if (a.a === "speed") { UI.speed = UI.speed === 1 ? 2 : UI.speed === 2 ? 4 : 1; $("#pk-speed").textContent = "×" + UI.speed; } else if (a.a === "again") start(UI.diff); else if (a.a === "menu") menu(); return; }
     const scp = t.closest("[data-scout]"); if (scp) { const p = G.players.find(q => q.id === +scp.dataset.scout); UI.scout = !p || p === G.me || p.dead || UI.scout === p.id ? null : p.id; UI.sel = null; UI.selU = null; UI.selItem = null; $(".pk-game").classList.remove("pl-open"); drawAll(); return; }
     const b = t.closest("[data-buy]"); if (b) { if (UI.locked || who() !== G.me) return; const ok = act(() => P.buy(G.me, +b.dataset.buy)); if (ok) sfx("buy"); if (ok === false) sfx("err"), note(G.me.gold < LINES[G.me.shop[+b.dataset.buy]].c ? "Pas assez d'or." : "Banc et terrain pleins."); return; }
     const it = t.closest("[data-item]"); if (it) { if (UI.locked || Date.now() - (UI.skipClick || 0) < 300) return; const i = it.dataset.item === "magnet" ? "magnet" : +it.dataset.item; if (i !== "magnet" && ITEM[G.me.items[i]] && ITEM[G.me.items[i]].anvil) { if (G.phase === "plan" && !UI.sim && act(() => P.openAnvil(G.me, i))) { sfx("star"); UI.selItem = null; drawInv(); showChoice(); } return; } UI.selItem = UI.selItem === i ? null : i; drawInv(); return; }
@@ -518,10 +522,10 @@
   function unitAtCell(c, p) { p = p || G.me; if (!c) return null; if (c.bench != null) return p.bench[c.bench]; if (c.R >= 4) return p.board.find(x => x.r === c.R - 4 && x.c === c.C) || null; return null; }
   function pDown(e) {
     const [mx, my] = ptr(e);
-    if (UI.car) { let b = null, bd = UI.L.hw * .7; (UI.carPos || []).forEach((q, i) => { if (!q) return; const d = Math.hypot(mx - q[0], my - (q[1] - UI.L.hw * .25)); if (d < bd) { bd = d; b = i; } }); UI.carSel = b; drawInfo(); return; }
+    if (UI.car) { let b = null, bd = UI.L.hw * .7; (UI.carPos || []).forEach((q, i) => { if (!q) return; const d = Math.hypot(mx - q[0], my - (q[1] - UI.L.hw * .25)); if (d < bd) { bd = d; b = i; } }); UI.carSel = b; drawInfo(); carBar(); return; }
     if (who() !== G.me || (UI.locked && !UI.sim)) { const x = unitAtCell(cellAt(mx, my), who()); UI.sel = x && UI.sel !== x ? x : null; drawInfo(); if (!x && who() === G.me) avGo(mx, my); return; }
     if (UI.sim) { let best = null, bd = UI.L.hw * .6; UI.sim.units.forEach(u => { const q = UI.pos && UI.pos[u.id]; if (!q || !u.alive) return; const d = Math.hypot(mx - q[0], my - (q[1] - UI.L.hw * .25)); if (d < bd) { bd = d; best = u; } }); UI.selU = best ? best.id : null; drawInfo(); if (!best) avGo(mx, my); return; }
-    if (G.phase !== "plan") return; const c = cellAt(mx, my), x = unitAtCell(c);
+    if (G.phase !== "plan" && G.phase !== "post") return; const c = cellAt(mx, my), x = unitAtCell(c);
     if (UI.selItem != null && x) return useItem(UI.selItem, x);
     if (x) { UI.drag = { x, sx: mx, sy: my, mx, my, on: false, from: c }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} } else { UI.sel = null; drawInfo(); avGo(mx, my); }
   }
@@ -548,18 +552,21 @@
   function pickChoice(i) { P.choose(G.me, i); evoCheck(); drawAll(); showChoice(); }
   // ---------- combat ----------
   function go() {
+    if (G && G.phase === "post" && !G.multi) return nextRound();
     if (!G || G.phase !== "plan" || UI.sim) return;
     if (G.multi) return netReady();
     if ($(".pk-modal")) return;
     if (UI.car) return; P.fillBoard(G.me); snapTeam(); sfx("go"); UI.sel = null; UI.selItem = null; UI.drag = null; UI.scout = null; const mine = P.prepareFights(); P.resolveOthers(mine);
     UI.mine = mine; UI.flip = false; UI.mySide = 0; UI.fx = []; UI.txt = []; UI.fade = {}; UI.hit = {}; UI.selU = null; UI.acc = 0; UI.overAt = 0; UI.sim = P.simInit(mine.A, mine.B, mine.seed, true); drawAll();
-    banner((mine.b ? `Combat contre <b>${esc(mine.b.name)}</b>` : `<b>${esc(phaseName())}</b>`) + notesHTML(UI.sim), "vs", UI.sim.notes.length ? 4200 : 1500);
+    banner((mine.b ? `Combat contre <b>${esc(mine.b.name)}</b>` : `<b>${esc(phaseName())}</b>`) + notesHTML(UI.sim), "vs", UI.sim.notes.length ? 3000 : 1300);
   }
   function endFight() {
     const S = UI.sim, f = UI.mine, me = G.me; P.resolveFight(f, S); tally(S, 0, S.win === 0); UI.lastSim = S; UI.lastSide = UI.mySide; UI.sim = null; UI.mine = null; UI.selU = null;
-    P.roundEnd();
-    if (G.phase === "over") return over();
-    resBanner(me);
+    if (me.hp <= 0 || G.players.filter(p => !p.dead && p.hp > 0).length <= 1) { G.phase = "post"; return nextRound(); }
+    G.phase = "post"; UI.postAt = Date.now() + 7000; resBanner(me); drawAll();
+  }
+  function nextRound() {
+    if (!G || G.phase !== "post") return; UI.postAt = 0; P.roundEnd(); if (G.phase === "over") return over();
     evoCheck(); drawAll(); if (!carStart()) showChoice();
   }
   function over() {
@@ -666,7 +673,7 @@
     UI.mine = { a: pl(f.a), b: f.b != null ? pl(f.b) : null, net: true, spect: f.a !== me.id && !UI.flip };
     UI.fx = []; UI.txt = []; UI.fade = {}; UI.hit = {}; UI.selU = null; UI.acc = 0; UI.overAt = 0; UI.speed = 1;
     UI.sim = P.simInit(P.mkTeam(f.A.units, f.A.badges, f.A.st), P.mkTeam(f.B.units, f.B.badges, f.B.st), f.seed, true); UI.sim.units.forEach(u => { u.dir = u.side === UI.mySide ? 4 : 0; });
-    drawAll(); const opp = UI.flip ? UI.mine.a : UI.mine.b; banner((UI.mine.spect ? `Tu regardes <b>${esc(UI.mine.a.name)}</b>` : opp ? `Combat contre <b>${esc(opp.name)}</b>` : `<b>${esc(phaseName())}</b>`) + notesHTML(UI.sim), "vs", UI.sim.notes.length ? 4200 : 1500);
+    drawAll(); const opp = UI.flip ? UI.mine.a : UI.mine.b; banner((UI.mine.spect ? `Tu regardes <b>${esc(UI.mine.a.name)}</b>` : opp ? `Combat contre <b>${esc(opp.name)}</b>` : `<b>${esc(phaseName())}</b>`) + notesHTML(UI.sim), "vs", UI.sim.notes.length ? 3000 : 1300);
   }
   W.PokeArena = { open, close, _t: { cine, history, carChoose, get G() { return G; }, UI, NET, go, start, P, netJoin, hostStart, netReady } };
 })();
