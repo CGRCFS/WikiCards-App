@@ -55,7 +55,7 @@
   function layout() {
     const box = cv.parentNode.getBoundingClientRect(), dpr = Math.min(2, W.devicePixelRatio || 1), w = Math.max(200, box.width), h = Math.max(200, box.height);
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px";
-    const hw = Math.min(w / 7.9, h / 7.45), bw = hw * 7.5, ox = (w - bw) / 2, oy = Math.max(6, (h - hw * 7.25) / 2);
+    const hw = Math.min(w / 7.9, h / 8.15), bw = hw * 7.5, ox = (w - bw) / 2, oy = hw * .85 + Math.max(0, (h - hw * 8.15) / 2);
     UI.L = { w, h, dpr, hw, ox, oy, bw, z: Math.max(1.5, Math.round(hw / 34 * 2) / 2), by: oy + hw * 6.52, bs: bw / 9 };
     UI.bgc = null;
   }
@@ -193,7 +193,7 @@
 
   function frame(now) {
     raf = requestAnimationFrame(frame); if (!cv || !UI.L || !G) return;
-    const L = UI.L; if (!UI.bgc) drawBg();
+    const L = UI.L; if (!UI.bgc) drawBg(); for (let el = cv.parentNode; el && el !== document.body; el = el.parentNode) if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; }
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(UI.bgc, 0, 0); cx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); cx.imageSmoothingEnabled = false;
     const dt = Math.min(.1, (now - (UI.last || now)) / 1000); UI.last = now; const sc = who() !== G.me;
     if (G.multi && G.phase === "plan" && !UI.sim) { const left = Math.max(0, Math.ceil((UI.deadline - Date.now()) / 1000)), el = $("#pk-timer"); if (el && el.textContent !== String(left)) { el.textContent = left; el.classList.toggle("low", left <= 5); } if (left <= 0 && !UI.locked) netReady(); }
@@ -238,6 +238,7 @@
   function drawAv(now, dt) {
     const L = UI.L, A = UI.av, me = G.me; if (!A || !me || !MON[me.av]) return; const t = now / 1000, O = me.orbs || [];
     O.forEach((o, i) => { if (o.x == null) { o.x = .8 + ((i * 2.37 + G.round * 1.3) % 5.8); o.y = 3.55 + ((i * 1.31 + G.round * .7) % 2); } const [px, py] = avPx(o.x, o.y), b = Math.sin(t * 3 + i) * 3, col = o.g ? "#ffd84a" : ITEM[o.id].anvil ? "#c58bff" : "#7fd1ff", r = L.hw * .3; cx.save(); cx.globalCompositeOperation = "lighter"; const g = cx.createRadialGradient(px, py - 8 + b, 0, px, py - 8 + b, r); g.addColorStop(0, "#fff"); g.addColorStop(.35, col); g.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = g; cx.beginPath(); cx.arc(px, py - 8 + b, r, 0, 7); cx.fill(); cx.restore(); if (o.id) { const im = img("it/" + ITEM[o.id].img + ".png"), s2 = L.hw * .3; if (im.ok) cx.drawImage(im, px - s2 / 2, py - 8 + b - s2 / 2, s2, s2); } else label(o.g + " or", px, py - 3 + b, "#fff", Math.max(10, L.hw * .15), true); });
+    const minX = -L.ox / L.hw + .45; if (A.tx < minX) A.tx = minX; if (A.x < minX) A.x = minX;
     const dx = A.tx - A.x, dy = A.ty - A.y, d = Math.hypot(dx, dy); let mv = false; if (d > .03) { mv = true; const k = Math.min(1, 3.6 * dt / d); A.x += dx * k; A.y += dy * k; A.dir = dirOf(dx, dy); }
     for (let i = O.length - 1; i >= 0; i--) if (O[i].x != null && Math.hypot(O[i].x - A.x, O[i].y - A.y) < .5) { const o = P.collect(me, i); sfx("buy"); note(o.id ? ITEM[o.id].n + " ramassé" : "+" + o.g + " or"); drawInv(); drawEco(); if (!G.multi) saveGame(); }
     const [px, py] = avPx(A.x, A.y); drawMon(me.av, mv ? "Walk" : "Idle", mv ? A.dir : 0, px, py, L.z, { loop: t }); label(me.name, px, py + L.hw * .34, "#cfe4ff", Math.max(9, L.hw * .13), true);

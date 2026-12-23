@@ -334,7 +334,7 @@
     const names = shuf(BOTN, grng), H = o.humans || [{ name: o.name || "Toi" }];
     SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; });
     H.slice(0, 8).forEach((h, i) => { const p = newPlayer(i, h.name, false); p.cid = h.cid || null; p.av = MON[h.av || o.av] ? (h.av || o.av) : AVK[0]; G.players.push(p); });
-    for (let i = G.players.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.av = pick(AVK, grng) + (grng() < .12 ? "s" : ""); if (!MON[p.av]) p.av = AVK[0]; G.players.push(p); }
+    for (let i = G.players.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.ai = G.diff < 1 ? 0 : 1 + (i % 2); p.av = pick(AVK, grng) + (grng() < .12 ? "s" : ""); if (!MON[p.av]) p.av = AVK[0]; G.players.push(p); }
     G.me = G.players.find(p => o.me && p.cid === o.me) || G.players[0]; roundStart(); return G;
   }
   // manches : 3 combats sauvages, puis des étapes de 6 (5 combats entre joueurs, puis un boss)
@@ -411,6 +411,7 @@
       p.free = p.badges.includes("ball") ? 1 : 0; if (!p.lock || p.bot) rollShop(p);
       if (BADGER.includes(G.round)) { const all = Object.keys(BADGE).filter(b => !p.badges.includes(b) && badgeOK(p, b)), her = all.filter(b => BADGE[b][3] && BADGE[b][3].hero), rest = shuf(all.filter(b => !her.includes(b)), G.rng); p.choices.push({ k: "badge", opts: her.length && G.rng() < .6 ? [pick(her, G.rng)].concat(rest.slice(0, 2)) : rest.slice(0, 3) }); }
       if (p.bot) ligueCheck(p);
+      if (p.bot && G.diff >= 1 && G.round > 2) p.gold += G.diff > 1 ? 3 : 1;
       if (p.bot) for (let k = p.items.length - 1; k >= 0; k--) if (ITEM[p.items[k]].anvil) { openAnvil(p, k); }
       if (p.bot) { while (p.choices.length) choose(p, Math.floor(G.rng() * 3)); botTurn(p); }
     });
@@ -418,13 +419,49 @@
     G.next = []; if (inf.pve == null && inf.boss == null) { const L = shuf(G.players.filter(p => !p.dead), G.rng).map(p => p.id); for (let i = 0; i + 1 < L.length; i += 2) G.next.push([L[i], L[i + 1], 0]); if (L.length % 2) G.next.push([L[L.length - 1], pick(L.slice(0, -1), G.rng), 1]); }
   }
   // ---------- bots ----------
+  // ---------- bots : « Facile » garde l'ancienne logique, « Normale » et « Difficile » jouent une vraie partie
+  function botTurn(p) { return (p.ai != null ? p.ai : G.diff >= 1 ? 1 : 0) ? botNew(p) : botOld(p); }
+  function botNew(p) {
+    const hard = G.diff > 1, st = G.info.st, r = G.round + (hard ? 2 : 0);
+    const cnt = k => owned(p).reduce((a, x) => a + (pk(x.l) === pk(k) ? Math.pow(3, x.rk - 1) : 0), 0);
+    const trs = l => (l.syn || []).concat(l.cl ? [l.cl] : []);
+    const tops = () => { const n = {}; owned(p).forEach(x => { const l = LINES[x.l], w = Math.pow(3, x.rk - 1) * l.c; trs(l).forEach(t => { n[t] = (n[t] || 0) + w; }); }); return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 3); };
+    let top = tops(); const fit = l => trs(l).filter(t => top.includes(t)).length;
+    const lvlT = r < 3 ? 3 : r < 6 ? 4 : r < 9 ? 5 : r < 13 ? 6 : r < 19 ? 7 : r < 26 ? 8 : 9, agg = p.ai === 2, floor = p.hp < 35 ? 0 : agg ? (st <= 2 ? 0 : st === 3 ? 10 : 20) : st <= 2 ? 10 : st === 3 ? 20 : 30;
+    let rolls = hard || agg ? 12 : 6, guard = 0;
+    while (guard++ < 60) {
+      let did = false; top = tops();
+      p.shop.forEach((k, i) => { if (k == null) return; const l = LINES[heroK(p, k)], c = l.c; if (p.gold < c) return; const have = cnt(k), n = owned(p).length, spare = p.gold - c;
+        const want = have > 0 ? have < 9 : n < cap(p) ? true : ((fit(l) > 0 && n < cap(p) + 3) || (c >= 4 && n < cap(p) + 2)) && spare >= floor;
+        if (want && buy(p, i)) did = true; });
+      if (p.lvl < lvlT && p.lvl < 9 && p.gold >= 4 && (p.gold - 4 >= floor || p.lvl < lvlT - 1)) { buyXp(p); did = true; }
+      else if (rolls > 0 && p.gold - 2 >= floor && (p.gold >= 50 || p.hp < 60 || owned(p).some(x => x.rk < 3 && cnt(x.l) % 3 === 2) || owned(p).length < cap(p))) { rolls--; reroll(p); did = true; }
+      if (!did) break;
+    }
+    const val = x => { const l = LINES[x.l]; return l.c * Math.pow(3, x.rk - 1) * (1 + .15 * fit(l)) * (x.champ ? 1.5 : 1); };
+    // ménage du banc : revend ce qui ne mène nulle part
+    for (let k = 0; k < 4 && p.bench.filter(Boolean).length > 6; k++) { const B = p.bench.filter(Boolean).map(x => [x, (cnt(x.l) >= 2 ? 6 : 0) + fit(LINES[x.l]) * 2 + x.rk * 3 + LINES[x.l].c * .5]).sort((a, b) => a[1] - b[1])[0]; if (!B || B[1] >= 6) break; sell(p, B[0]); }
+    // terrain : les meilleurs Pokémon, en évitant deux fois la même lignée
+    const pool = owned(p), pickd = [], n = cap(p); while (pickd.length < n && pool.length) { let bi = 0, bv = -1; pool.forEach((x, i) => { const v = val(x) * (pickd.some(y => pk(y.l) === pk(x.l)) ? .55 : 1); if (v > bv) { bv = v; bi = i; } }); pickd.push(pool.splice(bi, 1)[0]); }
+    p.board = pickd; p.bench = Array(9).fill(null); pool.slice(0, 9).forEach((x, i) => { p.bench[i] = x; }); pool.slice(9).forEach(x => { p.gold += sellVal(x); giveBack(x); p.items.push(...x.it); });
+    const fr = p.board.filter(x => !RANGED[LINES[x.l].role]).sort((a, b) => (LINES[a.l].role === "tank" ? 0 : 1) - (LINES[b.l].role === "tank" ? 0 : 1)), bk = p.board.filter(x => !fr.includes(x)), cols = [3, 2, 4, 1, 5, 0, 6];
+    fr.forEach((x, i) => { x.r = i < 7 ? 0 : 1; x.c = cols[i % 7]; }); bk.forEach((x, i) => { x.r = i < 7 ? 3 : 2; x.c = cols[i % 7]; });
+    // objets : l'attaque sur les porteurs, la défense sur les tanks
+    let g = 0; while (p.items.length && g++ < 30) { const id = p.items[0], I = ITEM[id]; if (I.anvil) { openAnvil(p, 0); choose(p, Math.floor(G.rng() * 3)); continue; }
+      const B = p.board.slice().sort((a, b) => val(b) - val(a));
+      if (I.use) { const t = I.use === "champ" ? B.find(x => !x.champ) : B.find(x => x.rk < maxRk(LINES[x.l])); if (t) equip(p, t, id); p.items.shift(); continue; }
+      const off = !!(I.st && (I.st.atk || I.st.ap || I.st.as || I.st.crit || I.st.vamp)), tank = x => LINES[x.l].role === "tank", cand = B.filter(x => x.it.length < 3 || (I.comp && x.it.some(o => ITEM[o].comp)));
+      const t = (I.comp && cand.find(x => x.it.some(o => ITEM[o].comp))) || cand.find(x => off ? !tank(x) : tank(x)) || cand[0];
+      if (!t || !equip(p, t, id)) break; p.items.shift(); }
+    p.evos = [];
+  }
   function arrange(p) {
     const all = owned(p).sort((a, b) => LINES[b.l].c * Math.pow(3, b.rk - 1) * 1.01 - LINES[a.l].c * Math.pow(3, a.rk - 1)), n = cap(p);
     p.board = all.slice(0, n); const rest = all.slice(n); p.bench = Array(9).fill(null); rest.slice(0, 9).forEach((x, i) => { p.bench[i] = x; }); rest.slice(9).forEach(x => { p.gold += sellVal(x); giveBack(x); p.items.push(...x.it); });
     const fr = p.board.filter(x => !RANGED[LINES[x.l].role]).sort((a, b) => (LINES[a.l].role === "tank" ? 0 : 1) - (LINES[b.l].role === "tank" ? 0 : 1)), bk = p.board.filter(x => !fr.includes(x)), cols = [3, 2, 4, 1, 5, 0, 6];
     fr.forEach((x, i) => { x.r = i < 7 ? 0 : 1; x.c = cols[i % 7]; }); bk.forEach((x, i) => { x.r = i < 7 ? 3 : 2; x.c = cols[i % 7]; });
   }
-  function botTurn(p) {
+  function botOld(p) {
     const d = G.diff, st = G.info.st, want = k => owned(p).some(x => x.l === k), keep = st <= 2 ? 10 : st === 3 ? 20 : 30;
     let guard = 0;
     while (guard++ < 30) {
@@ -448,7 +485,7 @@
     const cols = [3, 2, 4, 1, 5, 0, 6]; U.forEach((x, i) => { x.r = x.boss ? 1 : 0; x.c = x.boss ? 3 : cols[(i - (U[0].boss ? 1 : 0) + 1) % 7]; });
     return mkTeam(U, []);
   }
-  const BHP = [6000, 11000, 19000, 29000, 41000, 55000, 71000, 89000], BAT = [150, 215, 300, 390, 490, 600, 720, 860];
+  const BHP = [7000, 13500, 26000, 40000, 58000, 78000, 100000, 125000], BAT = [160, 235, 350, 460, 590, 720, 870, 1040];
   function prepareFights() {
     const inf = G.info, alive = G.players.filter(p => !p.dead); G.fights = []; alive.forEach(collectAll);
     if (inf.pve != null || inf.boss != null) alive.forEach(p => G.fights.push({ a: p, b: null, A: teamOf(p), B: pveTeam(inf), seed: Math.floor(G.rng() * 1e9) }));

@@ -52,7 +52,7 @@ body.pk-on{overflow:hidden}
 .pk-sy.on{opacity:1;background:color-mix(in srgb,var(--c) 26%,#0d1424);border-color:var(--c)}
 .pk-syn-n{width:26px;height:26px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-weight:900;text-shadow:0 1px 1px #0008;flex:none}
 .pk-sy span{font-weight:800;font-size:13px;display:block}.pk-sy small{font-size:11px;color:#9fb0cc}.pk-sy small i{font-style:normal}.pk-sy small i.ok{color:#fff;font-weight:800}
-.pk-stage{flex:1;min-width:0;position:relative;overflow:hidden}
+.pk-stage{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden;overflow:clip}.pk,.pk-game,.pk-mid{overflow:hidden;overflow:clip;overscroll-behavior:none}
 .pk-stage canvas{position:absolute;inset:0;touch-action:none;cursor:pointer}
 .pk-pl{width:186px;padding:8px;overflow:auto;display:flex;flex-direction:column;gap:4px}
 .pk-p{display:flex;gap:7px;align-items:center;padding:4px 7px;border-radius:9px;background:#ffffff0a;font-size:12.5px;border:0;text-align:left;width:100%}.pk-p:hover{background:#ffffff1c}.pk-p.sc{outline:2px solid #ffd84a;background:#ffd84a22}.pk-p em.h{color:#9fe0ff}
@@ -183,4 +183,13 @@ body.pk-on{overflow:hidden}
  .pk-card .pk-posb{position:static;width:auto;border-radius:5px;padding:0 5px;font-size:8px}.pk-cn{font-size:11px;max-width:100%}.pk-ct{justify-content:center;padding-right:0}.pk-ct .pk-ty,.pk-ct .pk-role{font-size:8px;padding:0 4px}.pk-cc{position:static;font-size:12px}
  .pk-round span{display:none}.pk-glist{grid-template-columns:1fr}.pk-inv{min-height:42px;padding:3px 8px}.pk-it{width:36px;height:36px}
  .pk-eco .pk-b.small{padding:6px 8px;font-size:12px}
+}
+
+/* téléphone : on rend de la hauteur au terrain */
+@media (max-width:860px){
+ .pk-inv{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-height:40px;scrollbar-width:none}.pk-inv small{display:none}.pk-inv .pk-it,.pk-inv .pk-gbtn,.pk-inv-l{flex:none}
+ .pk-itip{position:fixed;left:8px;right:8px;top:92px;bottom:auto;width:auto!important;max-height:60vh;overflow:auto}
+ .pk-ct{flex-wrap:nowrap;justify-content:flex-start}.pk-ct .pk-ty{flex:none;max-width:none}
+ .pk-b.go{flex:1;padding:6px 14px;box-shadow:0 2px 0 #a36b00}.pk-lvl small{display:none}.pk-bot{gap:5px;padding:5px 6px 6px}
+ .pk-syn{min-height:38px;padding:3px 6px}
 }
