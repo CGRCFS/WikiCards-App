@@ -220,11 +220,12 @@
   function menu() {
     cancelAnimationFrame(raf); raf = 0; G = null; UI.sim = null; netLeave(); const sv = peekSave();
     root.innerHTML = `<div class="pk-menu"><button class="pk-b ghost pk-quit" data-a="quit">✕ Quitter</button>
-      <div class="pk-logo"><span>POKÉ</span><b>ARENA</b></div><p class="pk-sub">Recrute, fais évoluer, combine les types. 8 dresseurs, un seul vainqueur.</p>
+      <div class="pk-logo"><span>POKÉ</span><b>ARENA</b></div><p class="pk-sub">Recrute, fais évoluer, combine les synergies. 8 dresseurs, un seul vainqueur.</p>
       <div class="pk-parade">${[6, 9, 3, 25, 658, 149, 448, 150].map((id, i) => `<canvas data-id="${id}" width="96" height="96" style="animation-delay:${i * .12}s"></canvas>`).join("")}</div>
       ${sv ? `<div class="pk-mrow"><button class="pk-b big" data-a="resume">Reprendre la partie <small>étape ${sv.st}-${sv.k} · ♥ ${sv.hp}</small></button></div>` : ""}
       <div class="pk-mrow"><label>Difficulté <select id="pk-diff"><option value="0.5">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label><button class="pk-b ${sv ? "" : "big"}" data-a="play">Nouvelle partie solo</button><button class="pk-b" data-a="multi" ${API.DB ? "" : "disabled"}>Multijoueur</button></div>
       <div class="pk-mrow"><button class="pk-b" data-a="roles">Rôles</button><button class="pk-b" data-a="types">Synergies et types</button><button class="pk-b" data-a="items">Objets</button><button class="pk-b" data-a="dex">Pokémon du set</button><button class="pk-b" data-a="avatar">Ton Pokémon : ${esc(MON[avGet()].n)}${avGet().slice(-1) === "s" ? " chromatique" : ""}</button><button class="pk-b" data-a="hist">Historique</button><button class="pk-b" data-a="credits">Crédits</button></div>
+      <p class="pk-note" style="max-width:660px;margin-inline:auto">Bots : en Facile ils jouent simplement et montent de niveau tard, en Normale ils construisent une équipe autour de synergies, en Difficile ils connaissent en plus les forces du set et observent les terrains adverses. Aucun bonus d'or ni de PV pour eux.</p>
       <p class="pk-note">${esc(P.SET.name)} · version de test réservée aux admins</p></div>`;
     root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "quit") close(); else if (a.a === "play") { if (!sv || confirm("Une partie est en cours. La remplacer par une nouvelle ?")) start(+$("#pk-diff").value); } else if (a.a === "resume") start(0, true); else if (a.a === "multi") multiMenu(); else if (a.a === "hist") history(); else if (a.a === "avatar") avatarMenu(); else guide(a.a); };
     // petite parade animée

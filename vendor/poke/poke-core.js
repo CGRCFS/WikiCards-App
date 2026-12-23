@@ -334,7 +334,7 @@
     const names = shuf(BOTN, grng), H = o.humans || [{ name: o.name || "Toi" }];
     SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; });
     H.slice(0, 8).forEach((h, i) => { const p = newPlayer(i, h.name, false); p.cid = h.cid || null; p.av = MON[h.av || o.av] ? (h.av || o.av) : AVK[0]; G.players.push(p); });
-    for (let i = G.players.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.ai = G.diff < 1 ? 0 : 1 + (i % 2); p.av = pick(AVK, grng) + (grng() < .12 ? "s" : ""); if (!MON[p.av]) p.av = AVK[0]; G.players.push(p); }
+    for (let i = G.players.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.ai = G.diff < 1 ? 0 : 5; p.av = pick(AVK, grng) + (grng() < .12 ? "s" : ""); if (!MON[p.av]) p.av = AVK[0]; G.players.push(p); }
     G.me = G.players.find(p => o.me && p.cid === o.me) || G.players[0]; roundStart(); return G;
   }
   // manches : 3 combats sauvages, puis des étapes de 6 (5 combats entre joueurs, puis un boss)
@@ -390,7 +390,9 @@
   function mkCar() { const inf = G.info, alive = G.players.filter(p => !p.dead), cs = inf.st <= 2 ? [1, 2, 3] : inf.st === 3 ? [2, 3, 4] : [3, 4, 5], L = shuf(SHOP.filter(l => cs.includes(l.c) && G.pool[l.k] > 0), G.rng).slice(0, Math.min(9, alive.length + 1)), key = {}; alive.forEach(p => { key[p.id] = p.hp + G.rng() * .5; });
     return { opts: L.map(l => ({ l: l.k, it: pick(inf.st >= 4 ? FULLK : COMPK, G.rng), by: null })), order: alive.slice().sort((a, b) => key[a.id] - key[b.id]).map(p => p.id), turn: 0, done: !L.length }; }
   function carPick(pid, i) { const C = G.car; if (!C || C.done || C.order[C.turn] !== pid) return false; const o = C.opts[i]; if (!o || o.by != null) return false; const p = G.players.find(q => q.id === pid); o.by = pid; if (G.pool[o.l] > 0) G.pool[o.l]--; if (!addUnit(p, o.l, [o.it])) p.items.push(o.it); C.turn++; if (C.turn >= C.order.length || !C.opts.some(x => x.by == null)) C.done = true; return true; }
-  function carBot(pid) { const C = G.car, p = G.players.find(q => q.id === pid), free = C.opts.map((o, i) => [o, i]).filter(([o]) => o.by == null); if (!free.length) { C.done = true; return -1; } const own = free.filter(([o]) => owned(p).some(x => x.l === o.l)), best = (own.length ? own : free).sort((a, b) => LINES[b[0].l].c - LINES[a[0].l].c)[0]; carPick(pid, best[1]); return best[1]; }
+  function carBot(pid) { const C = G.car, p = G.players.find(q => q.id === pid), free = C.opts.map((o, i) => [o, i]).filter(([o]) => o.by == null); if (!free.length) { C.done = true; return -1; } const own = free.filter(([o]) => owned(p).some(x => x.l === o.l)); let best = (own.length ? own : free).sort((a, b) => LINES[b[0].l].c - LINES[a[0].l].c)[0];
+    if (p.bot && smart(p)) { kuse(p); const cur = bestBoard(p, owned(p), cap(p), .35); let bv = -1e9; free.forEach(e => { const o = e[0], x = { l: o.l, rk: 1, it: [] }, B2 = cur.B.concat([x]); let iv = 0; p.board.forEach(y => { iv = Math.max(iv, istr(o.it, LINES[y.l].role)); }); const v = tscore(B2, p.badges, .35) / Math.max(.01, cur.v) + (owned(p).some(y => pk(y.l) === pk(o.l)) ? .15 : 0) + iv * .8; if (v > bv) { bv = v; best = e; } }); }
+    carPick(pid, best[1]); return best[1]; }
   const carTurn = () => G && G.car && !G.car.done ? G.players.find(p => p.id === G.car.order[G.car.turn]) : null;
   function takeBadge(p, id) {
     if (p.badges.includes(id)) return; p.badges.push(id); const o = BADGE[id][3] || {};
@@ -405,55 +407,112 @@
   function roundStart() {
     G.round++; G.info = roundInfo(G.round); G.phase = "plan"; const inf = G.info;
     if (G.multi) { G.players.forEach(p => { if (!p.lock || p.bot || p.ratt != null) p.shop = []; }); recount(); }
+    if (inf.boss != null) G.boss = pick(SET.boss[inf.st <= 3 ? "facile" : inf.st <= 5 ? "moyen" : inf.st <= 7 ? "difficile" : "ultime"], G.rng);
+    G.next = []; if (inf.pve == null && inf.boss == null) { const L = shuf(G.players.filter(p => !p.dead), G.rng).map(p => p.id); for (let i = 0; i + 1 < L.length; i += 2) G.next.push([L[i], L[i + 1], 0]); if (L.length % 2) G.next.push([L[L.length - 1], pick(L.slice(0, -1), G.rng), 1]); }
     G.players.forEach(p => {
       if (p.dead) return;
       if (G.round > 0) { p.gold += income(p, G.round); addXp(p, 2 + (p.badges.includes("bell") ? 2 : 0)); owned(p).forEach(x => x.it.forEach(id => { if (id === "egg") addXp(p, 2); if (id === "nugget") p.gold++; })); } else p.gold = 2;
       p.free = p.badges.includes("ball") ? 1 : 0; if (!p.lock || p.bot) rollShop(p);
       if (BADGER.includes(G.round)) { const all = Object.keys(BADGE).filter(b => !p.badges.includes(b) && badgeOK(p, b)), her = all.filter(b => BADGE[b][3] && BADGE[b][3].hero), rest = shuf(all.filter(b => !her.includes(b)), G.rng); p.choices.push({ k: "badge", opts: her.length && G.rng() < .6 ? [pick(her, G.rng)].concat(rest.slice(0, 2)) : rest.slice(0, 3) }); }
       if (p.bot) ligueCheck(p);
-      if (p.bot && G.diff >= 1 && G.round > 2) p.gold += G.diff > 1 ? 3 : 1;
       if (p.bot) for (let k = p.items.length - 1; k >= 0; k--) if (ITEM[p.items[k]].anvil) { openAnvil(p, k); }
-      if (p.bot) { while (p.choices.length) choose(p, Math.floor(G.rng() * 3)); botTurn(p); }
+      if (p.bot) { while (p.choices.length) choose(p, botPick(p)); botTurn(p); }
     });
-    G.car = inf.safari ? mkCar() : null; if (inf.boss != null) G.boss = pick(SET.boss[inf.st <= 3 ? "facile" : inf.st <= 5 ? "moyen" : inf.st <= 7 ? "difficile" : "ultime"], G.rng);
-    G.next = []; if (inf.pve == null && inf.boss == null) { const L = shuf(G.players.filter(p => !p.dead), G.rng).map(p => p.id); for (let i = 0; i + 1 < L.length; i += 2) G.next.push([L[i], L[i + 1], 0]); if (L.length % 2) G.next.push([L[L.length - 1], pick(L.slice(0, -1), G.rng), 1]); }
+    G.car = inf.safari ? mkCar() : null;
   }
   // ---------- bots ----------
   // ---------- bots : « Facile » garde l'ancienne logique, « Normale » et « Difficile » jouent une vraie partie
-  function botTurn(p) { return (p.ai != null ? p.ai : G.diff >= 1 ? 1 : 0) ? botNew(p) : botOld(p); }
-  function botNew(p) {
-    const hard = G.diff > 1, st = G.info.st, r = G.round + (hard ? 2 : 0);
+  function botPick(p) {
+    kuse(p); const c = p.choices[0], cf = bcf(p); if (!c || !smart(p)) return Math.floor(G.rng() * (c ? c.opts.length : 3));
+    if (c.k === "anvil" || c.k === "art") { let bi = 0, bv = -1; c.opts.forEach((id, i) => { let v = G.rng() * .01; p.board.forEach(x => { v = Math.max(v, istr(id, LINES[x.l].role) * (ITEM[id].mk ? 1 : .6)); }); if (v > bv) { bv = v; bi = i; } }); return bi; }
+    if (c.k === "safari") { const cur = bestBoard(p, owned(p), cap(p), .35); let bi = 0, bv = -1e9; c.opts.forEach((o, i) => { const own = owned(p).some(x => pk(x.l) === pk(o.l)), B2 = cur.B.concat([{ l: o.l, rk: 1, it: [] }]), v = (own ? .3 : 0) + tscore(B2, p.badges, .35) / Math.max(.01, cur.v); if (v > bv) { bv = v; bi = i; } }); return bi; }
+    if (c.k !== "badge") return Math.floor(G.rng() * c.opts.length);
+    const T = traitsOf(p.board, p.badges), U = owned(p), sc = b => { const o = BADGE[b][3] || {}; if (o.hero) return 9; if (b.slice(0, 4) === "emb_") { const k = b.slice(4), n = T[k] || 0; return SYNT[k].includes(n + 1) ? 10 : n ? 4 : 1; }
+      if (b === "macho") return 12;
+      const role = { tankb: ["tank"], fightb: ["fighter", "assassin"], shootb: ["marksman"], castb: ["caster"] }[b]; if (role) return p.board.filter(x => role.includes(LINES[x.l].role)).length * 2.2;
+      if (b === "small") return U.filter(x => LINES[x.l].c <= 2).length * 1.2; if (b === "big") return U.filter(x => LINES[x.l].c >= 4).length * 2;
+      if (["nugget", "bank", "bell", "candy", "winner", "loser", "ball"].includes(b)) return G.round < 10 ? 6 : 2.5; if (b === "macho") return 8; if (b === "heal") return p.hp < 50 ? 8 : 2; return 5; };
+    let bi = 0, bv = -1; c.opts.forEach((b, i) => { const v = sc(b) + G.rng() * .5; if (v > bv) { bv = v; bi = i; } }); return bi;
+  }
+  // ce que le bot attend de la manche : le terrain actuel de son prochain adversaire, ou les Pokémon sauvages
+  function formation(p) {
+    const tank = x => LINES[x.l].role === "tank", back = x => !!RANGED[LINES[x.l].role], fr = p.board.filter(x => !back(x)).sort((a, b) => (tank(a) ? 0 : 1) - (tank(b) ? 0 : 1)), bk = p.board.filter(back), C = [3, 2, 4, 1, 5, 0, 6];
+    fr.forEach((x, i) => { x.r = i < 7 ? 0 : 1; x.c = C[i % 7]; }); bk.forEach((x, i) => { x.r = i < 7 ? 3 : 2; x.c = C[i % 7]; });
+  }
+  const smart = p => G.diff >= 1 && p.ai !== 0;
+  function botTurn(p) { return smart(p) ? botPlan(p) : botOld(p); }
+  // Facile : l'ancienne logique. Normale : le bot qui construit une équipe. Difficile : le même, qui connaît en plus le set et observe les autres terrains.
+  const BCFG = { 1: { noK: 1, nocont: 1 }, 2: {} }, bcf = p => p.cfg || BCFG[G.diff > 1 ? 2 : 1];
+  // ---------- ce que les bots savent du set : mesuré par des combats simulés (poke/learn.js), aucun avantage en jeu ----------
+  const SETH = (() => { const t = JSON.stringify([D.set, D.items, ROLE, SYNT, HPB, ATB, PWB, RKH, RKA]); let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); })();
+  const KN = (() => { const k = typeof window !== "undefined" && window.POKE_KNOW; if (k && k.h !== SETH && typeof console !== "undefined") console.warn("Poké Arena : poke-know.js ne correspond plus au set, relancer node poke/learn.js"); return k && k.h === SETH ? k : null; })();
+  const lgt = v => { const q = Math.min(.985, Math.max(.5, v / 100)); return Math.exp(Math.log(q / (1 - q)) / 9); };
+  const mkT = K => { const o = {}; Object.keys(SYNT).forEach(t => { let last = 1; o[t] = SYNT[t].map((n, i) => { const m = K && K.t && K.t[t] && K.t[t][i], v = m != null && m !== 50 ? lgt(m) : [1.06, 1.14, 1.25, 1.35][i] || 1.35; last = Math.max(last, v); return last; }); }); return o; };
+  const TMULK = mkT(KN), TMUL0 = mkT(null); let KX = KN, TMUL = TMULK, FAV = null, CONT = null;
+  // chaque bot a ses synergies préférées (une d'histoire, une de classe) : les équipes diffèrent d'un bot à l'autre, comme entre joueurs
+  const FAVL = Object.keys(LORE).filter(t => SHOP.filter(l => (l.syn || []).includes(t)).length >= 6), FAVC = Object.keys(CLASSES).filter(t => SHOP.filter(l => l.cl === t).length >= 5);
+  const kuse = p => { const cf = bcf(p), off = cf.noK; KX = off ? null : KN; TMUL = off ? TMUL0 : TMULK; if (!p.fav && p.bot) p.fav = [pick(FAVL, G.rng), pick(FAVC, G.rng)]; FAV = cf.nofav ? null : p.fav || null;
+    // observation des autres terrains : une lignée que beaucoup de joueurs se disputent sera dure à faire évoluer, elle vaut moins
+    CONT = null; if (!cf.nocont && G && G.players) { CONT = {}; G.players.forEach(q => { if (q === p || q.dead) return; const seen = {}; owned(q).forEach(x => { const k = pk(x.l); if (!seen[k]) { seen[k] = 1; CONT[k] = (CONT[k] || 0) + 1; } }); }); } };
+  const STRC = [1, 1.17, 1.29, 1.58, 1.71, 2.24];
+  const istr = (id, role) => { const I = ITEM[id]; if (!I) return 0; if (I.mk) return KX && KX.i && KX.i[id] ? Math.max(.03, .19 * (KX.i[id][role] - 50) / 18) : .19; return I.comp ? .08 : .1; };
+  const ustr = x => { const l = LINES[x.l]; let it = 0; x.it.forEach(id => { it += istr(id, l.role); }); return STRC[CI(l.c)] * Math.pow(1.64, x.rk - 1) * Math.min(1.3, Math.max(.8, (KX && KX.u && KX.u[pk(x.l)]) || 1)) * (l.hid ? 1.15 : 1) * (x.champ ? 1.25 : 1) * (1 + it) * (CONT && x.rk < 3 ? 1 - Math.min(.3, (CONT[pk(x.l)] || 0) * (KX ? .06 : .03)) : 1); };
+  // force estimée d'une équipe : somme des Pokémon × paliers de synergie réellement atteints (soft : crédit partiel à un Pokémon du palier suivant)
+  function tscore(U, badges, soft) {
+    if (!U.length) return 0; const T = traitsOf(U, badges); let s = 0, fr = 0, m = 1; U.forEach(x => { s += ustr(x); if (!RANGED[LINES[x.l].role]) fr++; });
+    for (const t in T) { const n = T[t], i = tier(t, n); if (!TMUL[t]) continue; const f = FAV && FAV.includes(t) ? 1.7 : 1; if (i >= 0) m *= 1 + (TMUL[t][i] - 1) * f; if (soft) { const nx = SYNT[t][i + 1]; if (nx != null && n === nx - 1) m *= 1 + (TMUL[t][i + 1] / (i >= 0 ? TMUL[t][i] : 1) - 1) * soft * f; } }
+    const n = U.length; if (n >= 3) { if (!fr) m *= .6; else if (fr < n / 3) m *= .85; else if (fr === n && n >= 4) m *= .93; }
+    return s * m;
+  }
+  function bestBoard(p, U, n, soft) {
+    const pool = U.slice().sort((a, b) => ustr(b) - ustr(a)), B = pool.splice(0, n); let cur = tscore(B, p.badges, soft), ok = true, g = 0;
+    while (ok && g++ < 5) { ok = false; for (let i = 0; i < B.length; i++) for (let j = 0; j < pool.length; j++) { const a = B[i]; B[i] = pool[j]; const v = tscore(B, p.badges, soft); if (v > cur * 1.001) { cur = v; pool[j] = a; ok = true; } else B[i] = a; } }
+    return { B, rest: pool, v: cur };
+  }
+  // le bot qui construit une équipe : il vise des paliers de synergie, garde ce qui y mène et revend le reste
+  function botPlan(p) {
+    kuse(p);
+    const cf = bcf(p), st = G.info.st, r = G.round + (cf.early || 0), SOFT = cf.soft != null ? cf.soft : .35;
     const cnt = k => owned(p).reduce((a, x) => a + (pk(x.l) === pk(k) ? Math.pow(3, x.rk - 1) : 0), 0);
-    const trs = l => (l.syn || []).concat(l.cl ? [l.cl] : []);
-    const tops = () => { const n = {}; owned(p).forEach(x => { const l = LINES[x.l], w = Math.pow(3, x.rk - 1) * l.c; trs(l).forEach(t => { n[t] = (n[t] || 0) + w; }); }); return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 3); };
-    let top = tops(); const fit = l => trs(l).filter(t => top.includes(t)).length;
-    const lvlT = r < 3 ? 3 : r < 6 ? 4 : r < 9 ? 5 : r < 13 ? 6 : r < 19 ? 7 : r < 26 ? 8 : 9, agg = p.ai === 2, floor = p.hp < 35 ? 0 : agg ? (st <= 2 ? 0 : st === 3 ? 10 : 20) : st <= 2 ? 10 : st === 3 ? 20 : 30;
-    let rolls = hard || agg ? 12 : 6, guard = 0;
+    const lvlT = r < 3 ? 3 : r < 6 ? 4 : r < 9 ? 5 : r < 13 ? 6 : r < 19 ? 7 : r < 26 ? 8 : 9, FL = cf.fl || [10, 20, 30], floor = p.hp < (cf.panic || 35) ? 0 : st <= 2 ? FL[0] : st === 3 ? FL[1] : FL[2];
+    const gain = (cur, key, rk) => { const x = { l: key, rk, it: [] }; let v = 0; if (cur.B.length < cap(p)) v = tscore(cur.B.concat([x]), p.badges, SOFT); else for (let j = 0; j < cur.B.length; j++) { const o = cur.B[j]; cur.B[j] = x; v = Math.max(v, tscore(cur.B, p.badges, SOFT)); cur.B[j] = o; } return v / Math.max(.01, cur.v) - 1; };
+    let rolls = cf.rolls || 6, guard = 0;
     while (guard++ < 60) {
-      let did = false; top = tops();
-      p.shop.forEach((k, i) => { if (k == null) return; const l = LINES[heroK(p, k)], c = l.c; if (p.gold < c) return; const have = cnt(k), n = owned(p).length, spare = p.gold - c;
-        const want = have > 0 ? have < 9 : n < cap(p) ? true : ((fit(l) > 0 && n < cap(p) + 3) || (c >= 4 && n < cap(p) + 2)) && spare >= floor;
+      let did = false; const cur = bestBoard(p, owned(p), cap(p), SOFT);
+      p.shop.forEach((k, i) => { if (k == null) return; const key = heroK(p, k), l = LINES[key], c = l.c; if (p.gold < c) return; const have = cnt(k), spare = p.gold - c, bn = p.bench.filter(Boolean).length; let want;
+        if (have > 0) want = have < 9 && (cur.B.some(x => pk(x.l) === pk(k)) || have % 3 === 2 || spare >= floor);
+        else { const g = gain(cur, key, 1); want = g > .1 || (g > .025 && spare >= floor * .5) || (bn < 5 && spare >= floor && gain(cur, key, 2) > .08); }
         if (want && buy(p, i)) did = true; });
       if (p.lvl < lvlT && p.lvl < 9 && p.gold >= 4 && (p.gold - 4 >= floor || p.lvl < lvlT - 1)) { buyXp(p); did = true; }
       else if (rolls > 0 && p.gold - 2 >= floor && (p.gold >= 50 || p.hp < 60 || owned(p).some(x => x.rk < 3 && cnt(x.l) % 3 === 2) || owned(p).length < cap(p))) { rolls--; reroll(p); did = true; }
       if (!did) break;
     }
-    const val = x => { const l = LINES[x.l]; return l.c * Math.pow(3, x.rk - 1) * (1 + .15 * fit(l)) * (x.champ ? 1.5 : 1); };
-    // ménage du banc : revend ce qui ne mène nulle part
-    for (let k = 0; k < 4 && p.bench.filter(Boolean).length > 6; k++) { const B = p.bench.filter(Boolean).map(x => [x, (cnt(x.l) >= 2 ? 6 : 0) + fit(LINES[x.l]) * 2 + x.rk * 3 + LINES[x.l].c * .5]).sort((a, b) => a[1] - b[1])[0]; if (!B || B[1] >= 6) break; sell(p, B[0]); }
-    // terrain : les meilleurs Pokémon, en évitant deux fois la même lignée
-    const pool = owned(p), pickd = [], n = cap(p); while (pickd.length < n && pool.length) { let bi = 0, bv = -1; pool.forEach((x, i) => { const v = val(x) * (pickd.some(y => pk(y.l) === pk(x.l)) ? .55 : 1); if (v > bv) { bv = v; bi = i; } }); pickd.push(pool.splice(bi, 1)[0]); }
-    p.board = pickd; p.bench = Array(9).fill(null); pool.slice(0, 9).forEach((x, i) => { p.bench[i] = x; }); pool.slice(9).forEach(x => { p.gold += sellVal(x); giveBack(x); p.items.push(...x.it); });
-    const fr = p.board.filter(x => !RANGED[LINES[x.l].role]).sort((a, b) => (LINES[a.l].role === "tank" ? 0 : 1) - (LINES[b.l].role === "tank" ? 0 : 1)), bk = p.board.filter(x => !fr.includes(x)), cols = [3, 2, 4, 1, 5, 0, 6];
-    fr.forEach((x, i) => { x.r = i < 7 ? 0 : 1; x.c = cols[i % 7]; }); bk.forEach((x, i) => { x.r = i < 7 ? 3 : 2; x.c = cols[i % 7]; });
-    // objets : l'attaque sur les porteurs, la défense sur les tanks
-    let g = 0; while (p.items.length && g++ < 30) { const id = p.items[0], I = ITEM[id]; if (I.anvil) { openAnvil(p, 0); choose(p, Math.floor(G.rng() * 3)); continue; }
-      const B = p.board.slice().sort((a, b) => val(b) - val(a));
-      if (I.use) { const t = I.use === "champ" ? B.find(x => !x.champ) : B.find(x => x.rk < maxRk(LINES[x.l])); if (t) equip(p, t, id); p.items.shift(); continue; }
-      const off = !!(I.st && (I.st.atk || I.st.ap || I.st.as || I.st.crit || I.st.vamp)), tank = x => LINES[x.l].role === "tank", cand = B.filter(x => x.it.length < 3 || (I.comp && x.it.some(o => ITEM[o].comp)));
-      const t = (I.comp && cand.find(x => x.it.some(o => ITEM[o].comp))) || cand.find(x => off ? !tank(x) : tank(x)) || cand[0];
-      if (!t || !equip(p, t, id)) break; p.items.shift(); }
+    // l'équipe : la meilleure trouvée avec ou sans crédit partiel, jugée sur les paliers réellement atteints
+    const choix = () => { const a = bestBoard(p, owned(p), cap(p), 0), b = bestBoard(p, owned(p), cap(p), SOFT); return tscore(b.B, p.badges, 0) > a.v ? b : a; };
+    let fin = choix();
+    // le banc : on garde les paires, ce qui servira au niveau suivant et ce qui rapproche d'un palier
+    const nextB = bestBoard(p, owned(p), cap(p) + 1, SOFT).B; let sold = false;
+    fin.rest.slice().forEach(x => { const pair = owned(p).filter(y => y !== x && pk(y.l) === pk(x.l) && y.rk === x.rk).length >= 1 && x.rk < maxRk(LINES[x.l]), keep = pair || nextB.includes(x) || (LINES[x.l].c >= 4 && x.rk === 1 && p.bench.filter(Boolean).length <= 5);
+      if (!keep) { sell(p, x); sold = true; } });
+    if (sold) fin = choix();
+    p.board = fin.B; p.bench = Array(9).fill(null); fin.rest.slice(0, 9).forEach((x, i) => { p.bench[i] = x; });
+    botItems(p); formation(p);
     p.evos = [];
+  }
+  // objets : chaque objet va au Pokémon du terrain à qui il profite le plus, et les composants forment la meilleure recette
+  function botItems(p) {
+    const role = x => LINES[x.l].role, val = (id, x) => istr(id, role(x)) * ustr(x) / (1 + x.it.reduce((a, o) => a + istr(o, role(x)), 0)); let g = 0;
+    while (p.items.length && g++ < 40) {
+      const ai = p.items.findIndex(id => ITEM[id].anvil); if (ai >= 0) { openAnvil(p, ai); choose(p, botPick(p)); continue; }
+      const ui = p.items.findIndex(id => ITEM[id].use); if (ui >= 0) { const id = p.items[ui], B = p.board.slice().sort((a, b) => ustr(b) - ustr(a)), t = ITEM[id].use === "champ" ? B.find(x => !x.champ) : B.find(x => x.rk < maxRk(LINES[x.l])); p.items.splice(ui, 1); if (t) equip(p, t, id); else { p.items.push(id); if (p.items.every(o => ITEM[o].use)) break; } continue; }
+      let best = null; const C = p.items.map((id, i) => [id, i]).filter(([id]) => ITEM[id].comp), F = p.items.map((id, i) => [id, i]).filter(([id]) => !ITEM[id].comp && !ITEM[id].anvil && !ITEM[id].use);
+      const tryB = (v, f) => { if (!best || v > best[0]) best = [v, f]; };
+      F.forEach(([id, i]) => p.board.forEach(x => { if (x.it.length < 3) tryB(val(id, x), () => giveItem(p, x, i)); }));
+      C.forEach(([id, i]) => { p.board.forEach(x => { const j = x.it.findIndex(o => ITEM[o].comp); if (j >= 0) { const f = RECIPE[[x.it[j], id].sort().join("+")]; tryB(val(f, x) * 1.05, () => giveItem(p, x, i)); } });
+        C.forEach(([id2, i2]) => { if (i2 <= i) return; const f = RECIPE[[id, id2].sort().join("+")]; p.board.forEach(x => { if (x.it.length < 3) tryB(val(f, x), () => { craft(p, i, i2); return giveItem(p, x, p.items.length - 1); }); }); }); });
+      if (!best && C.length === 1) p.board.forEach(x => { if (x.it.length < 3) tryB(val(C[0][0], x), () => giveItem(p, x, C[0][1])); });
+      if (!best || !best[1]()) break;
+    }
   }
   function arrange(p) {
     const all = owned(p).sort((a, b) => LINES[b.l].c * Math.pow(3, b.rk - 1) * 1.01 - LINES[a.l].c * Math.pow(3, a.rk - 1)), n = cap(p);
@@ -517,5 +576,5 @@
   }
   function resolveOthers(mine) { G.fights.forEach(f => { if (f === mine) return; const S = simRun(f.A, f.B, f.seed); f.S = S; resolveFight(f, S); }); }
 
-  W.PokeCore = { AVK, collect, collectAll, LORE, LOREK, MYS, LET, CH, SHOP, VAR, CT, CI, pk, maxRk, heroK, ligueCheck, badgeOK, get boss() { return G && G.boss; }, FULLK, openAnvil, carPick, carBot, carTurn, CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
+  W.PokeCore = { SETH, KN, tscore, bestBoard, ustr, AVK, collect, collectAll, LORE, LOREK, MYS, LET, CH, SHOP, VAR, CT, CI, pk, maxRk, heroK, ligueCheck, badgeOK, get boss() { return G && G.boss; }, FULLK, openAnvil, carPick, carBot, carTurn, CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
 })();
