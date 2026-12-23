@@ -11,8 +11,8 @@
   const effm = (at, dts) => { let e = 0; for (const d of dts) { const v = EFF[at][d]; if (v === -9) return .5; e += v; } return Math.pow(1.25, e); };
 
   const LINES = SET.lines.map((l, k) => Object.assign({ k }, l));
-  const ITEM = {}, COMPK = [], ARTK = [], RECIPE = {};
-  D.items.forEach(i => { ITEM[i.id] = i; if (i.comp) COMPK.push(i.id); if (i.art) ARTK.push(i.id); if (i.mk) RECIPE[i.mk.slice().sort().join("+")] = i.id; });
+  const ITEM = {}, COMPK = [], ARTK = [], FULLK = [], RECIPE = {};
+  D.items.forEach(i => { ITEM[i.id] = i; if (i.comp) COMPK.push(i.id); if (i.art) ARTK.push(i.id); if (i.mk) FULLK.push(i.id); if (i.mk) RECIPE[i.mk.slice().sort().join("+")] = i.id; });
   const formId = (l, rk) => l.ids[Math.min(rk, l.ids.length) - 1];
   const monOf = x => MON[formId(LINES[x.l], x.rk)];
   const canEvo = x => x.rk < LINES[x.l].ids.length;
@@ -87,7 +87,7 @@
     let u;
     if (x.wild) { const m = MON[x.wild]; u = { wild: true, role: x.boss ? "tank" : "fighter", pw: x.atk * 2.2, boss: !!x.boss, mid: x.wild, name: x.name || m.n, types: m.t, cost: x.boss ? 5 : 1, rk: 1, hpm: x.hp, atk: x.atk, def: x.boss ? 45 : 20, sdf: x.boss ? 45 : 20, as: x.as || .65, r: x.rg || 1, phys: true, mmax: x.boss ? 100 : 0, mv: x.boss ? ["Colère", "nova", 1.5] : null, it: [] }; }
     else { const l = LINES[x.l], mid = formId(l, x.rk); u = Object.assign(statOf(l, x.rk), { l: x.l, mid, name: MON[mid].n, types: MON[mid].t, cost: l.c, rk: x.rk, mv: l.mv, cl: l.cl, it: (x.it || []).slice(), leap: l.role === "assassin", evo: x.rk < l.ids.length, ref: x }); }
-    Object.assign(u, { id: ++UID, side, alive: true, ap: 1, crit: .1, critd: 1.5, vamp: 0, dodge: 0, mana: 0, sh: 0, amp: 1, red: 0, flat: 0, fx: {}, sy: {}, bf: [], next: 0, busy: 0, stun: 0, untarg: 0, burn: 0, burnV: 0, psn: 0, psnN: 0, psnV: 0, iceT: 0, hits: 0, dealt: 0, taken: 0, healed: 0, act: "idle", actT: 0, dir: side ? 0 : 4 });
+    Object.assign(u, { id: ++UID, side, alive: true, ap: 1, crit: .1, critd: 1.5, vamp: 0, dodge: 0, mana: 0, sh: 0, kos: 0, amp: 1, red: 0, flat: 0, fx: {}, sy: {}, bf: [], next: 0, busy: 0, stun: 0, untarg: 0, burn: 0, burnV: 0, psn: 0, psnN: 0, psnV: 0, iceT: 0, hits: 0, dealt: 0, taken: 0, healed: 0, act: "idle", actT: 0, dir: side ? 0 : 4 });
     u.atype = (x.wild ? null : LINES[x.l].at) || u.types[0];
     let dm = 1;
     u.it.forEach(id => { const I = ITEM[id]; if (!I) return; const s = I.st || {}; if (I.fx) u.fx[I.fx] = 1; if (I.fx === "evio" && u.evo) dm = 2; u.hpm += s.hp || 0; u.atk *= 1 + (s.atk || 0) / 100; u.ap += (s.ap || 0) / 100; u.as *= 1 + (s.as || 0) / 100; u.mana += s.mana || 0; u.crit += (s.crit || 0) / 100; u.vamp += (s.vamp || 0) / 100; u.dodge += (s.dodge || 0) / 100; u._d = (u._d || 0) + (s.def || 0); u._s = (u._s || 0) + (s.sdf || 0); });
@@ -179,7 +179,7 @@
   }
   function kill(S, t, src) {
     if (S.rev[t.side] && !t.wild) { S.rev[t.side] = false; t.hp = t.hpm * .4; t.untarg = S.t + 1; t.burn = t.psn = 0; ev(S, { k: "txt", u: t.id, s: "Rappel !" }); return; }
-    t.alive = false; t.hp = 0; if (S.grid[t.R + "," + t.C] === t) delete S.grid[t.R + "," + t.C]; ev(S, { k: "faint", u: t.id });
+    if (src && src !== t) src.kos++; t.alive = false; t.hp = 0; if (S.grid[t.R + "," + t.C] === t) delete S.grid[t.R + "," + t.C]; ev(S, { k: "faint", u: t.id });
     if (src && src.alive && src.types.includes("fighting") && !src.wild) heal(S, src, src.hpm * .08, src);
     if (src && src.alive && src.sy.ombre) { src.untarg = Math.max(src.untarg, S.t + 1); src.bf.push({ k: "as", v: src.sy.ombre / 100, until: S.t + 4 }); }
   }
@@ -332,7 +332,7 @@
   const income = (p, ri) => { const base = ri < 4 ? Math.min(5, 2 + ri) : 5, s = Math.abs(p.streak); return base + Math.min(p.badges.includes("bank") ? 7 : 5, Math.floor(p.gold / 10)) + (s >= 5 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0); };
   // objets
   function equip(p, x, id) {
-    const I = ITEM[id]; if (!I) return false;
+    const I = ITEM[id]; if (!I || I.anvil) return false;
     if (I.use) { if (x.rk >= 3) return false; const was = formId(LINES[x.l], x.rk); x.rk++; (p.evos = p.evos || []).push({ x, from: was, to: formId(LINES[x.l], x.rk) }); return true; }
     if (I.comp) { const j = x.it.findIndex(o => ITEM[o].comp); if (j >= 0) { x.it[j] = RECIPE[[x.it[j], id].sort().join("+")]; return true; } }
     if (x.it.length >= 3) return false; x.it.push(id); return true;
@@ -341,10 +341,17 @@
   function craft(p, i, j) { const a = p.items[i], b = p.items[j]; if (i === j || !a || !b || !ITEM[a].comp || !ITEM[b].comp) return null; const f = RECIPE[[a, b].sort().join("+")]; p.items = p.items.filter((_, k) => k !== i && k !== j); p.items.push(f); return f; }
   function fillBoard(p) { while (p.board.length < cap(p) && p.bench.some(Boolean)) { let j = p.bench.findIndex(x => x && !p.board.some(b => b.l === x.l)); if (j < 0) j = p.bench.findIndex(Boolean); const x = p.bench[j], f = freeCell(p, !!RANGED[LINES[x.l].role]); p.bench[j] = null; x.r = f[0]; x.c = f[1]; p.board.push(x); } }
   function giveItem(p, x, idx) { const id = p.items[idx]; if (id == null || !equip(p, x, id)) return false; p.items.splice(idx, 1); return true; }
+  function openAnvil(p, idx) { const I = ITEM[p.items[idx]]; if (!I || !I.anvil) return false; p.items.splice(idx, 1); p.choices.unshift({ k: "anvil", kind: I.anvil, opts: shuf(I.anvil === "comp" ? COMPK : I.anvil === "art" ? ARTK : FULLK, G.rng).slice(0, I.anvil === "full" ? 4 : 3) }); return true; }
+  // carrousel : un Pokémon de plus que de joueurs, chacun tient un objet, le joueur le plus mal en point choisit d'abord
+  function mkCar() { const inf = G.info, alive = G.players.filter(p => !p.dead), cs = inf.st <= 2 ? [1, 2, 3] : inf.st === 3 ? [2, 3, 4] : [3, 4, 5], L = shuf(LINES.filter(l => cs.includes(l.c) && G.pool[l.k] > 0), G.rng).slice(0, Math.min(9, alive.length + 1)), key = {}; alive.forEach(p => { key[p.id] = p.hp + G.rng() * .5; });
+    return { opts: L.map(l => ({ l: l.k, it: pick(inf.st >= 4 ? FULLK : COMPK, G.rng), by: null })), order: alive.slice().sort((a, b) => key[a.id] - key[b.id]).map(p => p.id), turn: 0, done: !L.length }; }
+  function carPick(pid, i) { const C = G.car; if (!C || C.done || C.order[C.turn] !== pid) return false; const o = C.opts[i]; if (!o || o.by != null) return false; const p = G.players.find(q => q.id === pid); o.by = pid; if (G.pool[o.l] > 0) G.pool[o.l]--; if (!addUnit(p, o.l, [o.it])) p.items.push(o.it); C.turn++; if (C.turn >= C.order.length || !C.opts.some(x => x.by == null)) C.done = true; return true; }
+  function carBot(pid) { const C = G.car, p = G.players.find(q => q.id === pid), free = C.opts.map((o, i) => [o, i]).filter(([o]) => o.by == null); if (!free.length) { C.done = true; return -1; } const own = free.filter(([o]) => owned(p).some(x => x.l === o.l)), best = (own.length ? own : free).sort((a, b) => LINES[b[0].l].c - LINES[a[0].l].c)[0]; carPick(pid, best[1]); return best[1]; }
+  const carTurn = () => G && G.car && !G.car.done ? G.players.find(p => p.id === G.car.order[G.car.turn]) : null;
   function takeBadge(p, id) { if (p.badges.includes(id)) return; p.badges.push(id); if (id === "nugget") p.gold += 12; if (id === "tm") for (let i = 0; i < 2; i++) p.items.push(pick(COMPK, G.rng)); }
   function choose(p, i) {
     const c = p.choices.shift(); if (!c) return; const o = c.opts[Math.max(0, Math.min(c.opts.length - 1, i))];
-    if (c.k === "badge") takeBadge(p, o); else if (c.k === "art") p.items.push(o); else if (c.k === "safari") { if (G.pool[o.l] > 0) G.pool[o.l]--; addUnit(p, o.l, [o.it]) || p.items.push(o.it); }
+    if (c.k === "badge") takeBadge(p, o); else if (c.k === "art" || c.k === "anvil") p.items.push(o); else if (c.k === "safari") { if (G.pool[o.l] > 0) G.pool[o.l]--; addUnit(p, o.l, [o.it]) || p.items.push(o.it); }
   }
   function roundStart() {
     G.round++; G.info = roundInfo(G.round); G.phase = "plan"; const inf = G.info;
@@ -354,9 +361,10 @@
       if (G.round > 0) { p.gold += income(p, G.round); addXp(p, 2 + (p.badges.includes("bell") ? 2 : 0)); owned(p).forEach(x => x.it.forEach(id => { if (id === "egg") addXp(p, 2); if (id === "nugget") p.gold++; })); } else p.gold = 2;
       p.free = p.badges.includes("ball") ? 1 : 0; rollShop(p);
       if (BADGER.includes(G.round)) { const tierOK = Object.keys(BADGE).filter(b => !p.badges.includes(b)); p.choices.push({ k: "badge", opts: shuf(tierOK, G.rng).slice(0, 3) }); }
-      if (inf.safari) { const cs = inf.st <= 2 ? [1, 2, 3] : inf.st === 3 ? [2, 3, 4] : [3, 4, 5], L = shuf(LINES.filter(l => cs.includes(l.c) && G.pool[l.k] > 0), G.rng).slice(0, 4); if (L.length) p.choices.push({ k: "safari", opts: L.map(l => ({ l: l.k, it: pick(COMPK, G.rng) })) }); }
+      if (p.bot) for (let k = p.items.length - 1; k >= 0; k--) if (ITEM[p.items[k]].anvil) { openAnvil(p, k); }
       if (p.bot) { while (p.choices.length) choose(p, Math.floor(G.rng() * 3)); botTurn(p); }
     });
+    G.car = inf.safari ? mkCar() : null;
     G.next = []; if (inf.pve == null && inf.boss == null) { const L = shuf(G.players.filter(p => !p.dead), G.rng).map(p => p.id); for (let i = 0; i + 1 < L.length; i += 2) G.next.push([L[i], L[i + 1], 0]); if (L.length % 2) G.next.push([L[L.length - 1], pick(L.slice(0, -1), G.rng), 1]); }
   }
   // ---------- bots ----------
@@ -401,7 +409,7 @@
   function loot(p, inf, won) {
     const got = [];
     if (inf.pve != null) { got.push(pick(COMPK, G.rng)); if (inf.pve === 2) got.push(pick(COMPK, G.rng)); p.gold += 1; }
-    else if (inf.boss != null) { got.push(pick(COMPK, G.rng)); if (won) { got.push(pick(COMPK, G.rng)); p.choices.push({ k: "art", opts: shuf(ARTK, G.rng).slice(0, 3) }); p.gold += 3; } }
+    else if (inf.boss != null) { if (won) { got.push("anvil_art", inf.st >= 4 ? "anvil_full" : "anvil_comp"); p.gold += 3; } else got.push("anvil_comp"); }
     p.items.push(...got); return got;
   }
   function resolveFight(f, S) {
@@ -420,5 +428,5 @@
   }
   function resolveOthers(mine) { G.fights.forEach(f => { if (f === mine) return; const S = simRun(f.A, f.B, f.seed); f.S = S; resolveFight(f, S); }); }
 
-  W.PokeCore = { CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
+  W.PokeCore = { FULLK, openAnvil, carPick, carBot, carTurn, CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
 })();

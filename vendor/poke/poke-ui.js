@@ -191,6 +191,7 @@
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(UI.bgc, 0, 0); cx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); cx.imageSmoothingEnabled = false;
     const dt = Math.min(.1, (now - (UI.last || now)) / 1000); UI.last = now; const sc = who() !== G.me;
     if (G.multi && G.phase === "plan" && !UI.sim) { const left = Math.max(0, Math.ceil((UI.deadline - Date.now()) / 1000)), el = $("#pk-timer"); if (el && el.textContent !== String(left)) { el.textContent = left; el.classList.toggle("low", left <= 5); } if (left <= 0 && !UI.locked) netReady(); }
+    if (UI.car) return drawCar(now);
     if (UI.sim) {
       const S = UI.sim; if (!S.over) { UI.acc += dt * UI.speed; let n = 0; while (UI.acc >= P.DT && !S.over && n++ < 12) { P.step(S); UI.acc -= P.DT; } if (S.over) { UI.overAt = now; } if (now - (UI.dmgT || 0) > 450) { UI.dmgT = now; drawDmg(); } }
       else if (UI.overAt && now - UI.overAt > 1100) { UI.overAt = 0; if (G.multi) banner("Combat terminé · en attente des autres dresseurs…", "", 6000); else endFight(); }
@@ -215,15 +216,130 @@
       <div class="pk-parade">${[6, 9, 3, 26, 94, 149, 448, 282].map((id, i) => `<canvas data-id="${id}" width="96" height="96" style="animation-delay:${i * .12}s"></canvas>`).join("")}</div>
       ${sv ? `<div class="pk-mrow"><button class="pk-b big" data-a="resume">Reprendre la partie <small>étape ${sv.st}-${sv.k} · ♥ ${sv.hp}</small></button></div>` : ""}
       <div class="pk-mrow"><label>Difficulté <select id="pk-diff"><option value="0.5">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label><button class="pk-b ${sv ? "" : "big"}" data-a="play">Nouvelle partie solo</button><button class="pk-b" data-a="multi" ${API.DB ? "" : "disabled"}>Multijoueur</button></div>
-      <div class="pk-mrow"><button class="pk-b" data-a="roles">Rôles</button><button class="pk-b" data-a="types">Classes et types</button><button class="pk-b" data-a="items">Objets</button><button class="pk-b" data-a="dex">Pokémon du set</button><button class="pk-b" data-a="credits">Crédits</button></div>
+      <div class="pk-mrow"><button class="pk-b" data-a="roles">Rôles</button><button class="pk-b" data-a="types">Classes et types</button><button class="pk-b" data-a="items">Objets</button><button class="pk-b" data-a="dex">Pokémon du set</button><button class="pk-b" data-a="hist">Historique</button><button class="pk-b" data-a="credits">Crédits</button></div>
       <p class="pk-note">${esc(P.SET.name)} · version de test réservée aux admins</p></div>`;
-    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "quit") close(); else if (a.a === "play") { if (!sv || confirm("Une partie est en cours. La remplacer par une nouvelle ?")) start(+$("#pk-diff").value); } else if (a.a === "resume") start(0, true); else if (a.a === "multi") multiMenu(); else guide(a.a); };
+    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "quit") close(); else if (a.a === "play") { if (!sv || confirm("Une partie est en cours. La remplacer par une nouvelle ?")) start(+$("#pk-diff").value); } else if (a.a === "resume") start(0, true); else if (a.a === "multi") multiMenu(); else if (a.a === "hist") history(); else guide(a.a); };
     // petite parade animée
     const cs = [...root.querySelectorAll(".pk-parade canvas")]; const tick = now => { if (!root || !$(".pk-parade")) return; raf = requestAnimationFrame(tick); cs.forEach(c => { const g = c.getContext("2d"), id = c.dataset.id, im = sprite(id), m = MON[id].a.Walk; g.clearRect(0, 0, 96, 96); if (!im.ok) return; g.imageSmoothingEnabled = false; const f = frameOf(m, { loop: now / 1000 }); g.drawImage(im, f * m[1], m[0], m[1], m[2], 48 - m[1], 52 - m[2], m[1] * 2, m[2] * 2); }); }; raf = requestAnimationFrame(tick);
   }
-  // ---------- sauvegarde (partie solo, sur cet appareil) ----------
+  // ---------- statistiques de la partie en cours ----------
+  const newGs = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), st: {}, w: 0, lo: 0, team: [], done: false });
+  function tally(S, side, won) { const gs = UI.gs; if (!gs || !S) return; S.units.forEach(u => { if (u.side !== side || u.wild || u.l == null) return; const e = gs.st[u.l] || (gs.st[u.l] = { d: 0, t: 0, h: 0, k: 0, f: 0 }); e.d += u.dealt; e.t += u.taken; e.h += u.healed; e.k += u.kos || 0; e.f++; }); if (won != null) won ? gs.w++ : gs.lo++; }
+  const snapTeam = () => { if (UI.gs && G.me.board.length) UI.gs.team = G.me.board.map(x => ({ l: x.l, rk: x.rk, it: x.it.slice() })); };
+  function mkSum() {
+    const me = G.me, gs = UI.gs, inf = G.info, team = gs.team.map(x => Object.assign({ d: 0, t: 0, h: 0, k: 0, f: 0 }, gs.st[x.l] || {}, x)).sort((a, b) => b.d - a.d), tr = P.traitsOf(gs.team);
+    return { id: gs.id, at: Date.now(), mode: G.multi ? "multi" : "solo", diff: G.diff, name: me.name, place: me.place || 1, st: inf.st, k: inf.k, rounds: G.round + 1, w: gs.w, lo: gs.lo, team, traits: Object.keys(tr).filter(k => P.tier(k, tr[k]) >= 0).map(k => [k, tr[k]]), badges: me.badges.slice(), rank: G.players.slice().sort((a, b) => a.place - b.place).map(p => ({ n: p.name, p: p.place, me: p === me })) };
+  }
+  // ---------- historique (sur l'appareil, et sur le compte quand c'est possible) ----------
+  const HISTK = () => "pk_hist_v1_" + (API.uid || "x");
+  const histLocal = () => { try { return JSON.parse(localStorage.getItem(HISTK()) || "[]"); } catch (_) { return []; } };
+  function histAdd(sum) { const L = histLocal().filter(g => g.id !== sum.id); L.unshift(sum); try { localStorage.setItem(HISTK(), JSON.stringify(L.slice(0, 40))); } catch (_) {} if (API.DB && API.uid) { try { API.DB.from("poke_games").insert({ gid: sum.id, mode: sum.mode, place: sum.place, data: sum }).then(() => {}, () => {}); } catch (_) {} } }
+  function histAll(cb) { const loc = histLocal(); cb(loc, false); if (!API.DB || !API.uid) return; try { API.DB.from("poke_games").select("data").order("at", { ascending: false }).limit(80).then(r => { if (!r || r.error || !r.data) return; const by = {}; r.data.forEach(x => { if (x.data && x.data.id) by[x.data.id] = x.data; }); loc.forEach(g => { if (!by[g.id]) by[g.id] = g; }); cb(Object.values(by).sort((a, b) => b.at - a.at), true); }, () => {}); } catch (_) {} }
+  function history() {
+    cancelAnimationFrame(raf); raf = 0;
+    const tok = UI.hTok = (UI.hTok || 0) + 1, render = (L, srv) => {
+      if (!root || UI.hTok !== tok || $(".pk-cine") || (srv && !$(".pk-hview"))) return; const n = L.length, avg = n ? (L.reduce((a, g) => a + g.place, 0) / n).toFixed(1) : "–", wins = L.filter(g => g.place === 1).length, top4 = L.filter(g => g.place <= 4).length;
+      const mon = {}, tr = {}, it = {}; L.forEach(g => { g.team.forEach(x => { const l = LINES[x.l]; if (!l) return; const e = mon[x.l] || (mon[x.l] = { n: 0, pl: 0, d: 0 }); e.n++; e.pl += g.place; e.d += x.f ? x.d / x.f : 0; (x.it || []).forEach(o => { if (ITEM[o]) it[o] = (it[o] || 0) + 1; }); }); (g.traits || []).forEach(([k]) => { if (TFR[k]) tr[k] = (tr[k] || 0) + 1; }); });
+      const top = (o, f, m) => Object.keys(o).sort((a, b) => f(o[b]) - f(o[a])).slice(0, m);
+      root.innerHTML = `<div class="pk-guide pk-hview"><button class="pk-b ghost" data-a="back">‹ Retour</button><h2>Historique et statistiques</h2>
+        <div class="pk-kpis"><div><b>${n}</b><small>parties</small></div><div><b>${avg}</b><small>place moyenne</small></div><div><b>${wins}</b><small>victoires</small></div><div><b>${n ? Math.round(top4 / n * 100) : 0} %</b><small>dans les 4 premiers</small></div></div>
+        ${n ? `<h3>Tes Pokémon les plus joués</h3><div class="pk-glist two">${top(mon, e => e.n, 8).map(k => { const l = LINES[k], e = mon[k]; return `<div class="pk-gr">${portrait(l.ids[l.ids.length - 1], 40)}<div><b>${esc(MON[l.ids[l.ids.length - 1]].n)}</b><small>${e.n} partie${e.n > 1 ? "s" : ""} · place moyenne ${(e.pl / e.n).toFixed(1)} · ${Math.round(e.d / e.n)} dégâts par combat</small></div></div>`; }).join("")}</div>
+        <h3>Synergies les plus jouées</h3><p>${top(tr, v => v, 8).map(k => `${P.CLASSES[k] ? clChip(k) : chips([k])}<small class="pk-cnt">${tr[k]}</small>`).join(" ") || "–"}</p>
+        <h3>Objets les plus portés</h3><p>${top(it, v => v, 8).map(k => `${itemImg(k, "s")} ${esc(ITEM[k].n)} <small class="pk-cnt">${it[k]}</small>`).join(" · ") || "–"}</p>
+        <h3>Parties</h3><div class="pk-hist">${L.map((g, i) => `<div class="pk-hrow"><b class="pk-plc p${Math.min(g.place, 5)}">${g.place}ᵉ</b><div class="pk-hinf"><span>${new Date(g.at).toLocaleDateString("fr-BE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${g.mode === "multi" ? "multijoueur" : "solo"} · étape ${g.st}-${g.k} · ${g.w} V / ${g.lo} D</span><div class="pk-hteam">${g.team.filter(x => LINES[x.l]).map(x => portrait(P.formId(LINES[x.l], x.rk), 32)).join("")}</div></div><button class="pk-b small" data-cine="${i}">Revoir le résumé</button></div>`).join("")}</div>` : `<p class="pk-note">Aucune partie terminée pour l'instant. Chaque partie finie apparaît ici, avec son résumé animé.</p>`}
+        <p class="pk-note">${srv ? "Historique enregistré sur ton compte." : "Historique de cet appareil."}</p></div>`;
+      root.onclick = e => { if (e.target.closest("[data-a=back]")) return menu(); const b = e.target.closest("[data-cine]"); if (b) cine(L[+b.dataset.cine], () => history()); };
+    };
+    histAll(render);
+  }
+  // ---------- résumé animé de fin de partie ----------
+  function awards(team) {
+    const base = { tank: "Le rempart", fighter: "Le bagarreur", assassin: "L'ombre", marksman: "Le tireur", caster: "Le stratège", specialist: "L'imprévisible" }, T = team.map(x => base[(LINES[x.l] || {}).role] || ""), used = new Set();
+    [["d", "MVP · meilleur attaquant"], ["t", "Bouclier de l'équipe"], ["h", "Soigneur en chef"], ["k", "Roi du K.O."]].forEach(([k, n]) => { let b = -1; team.forEach((x, i) => { if (!used.has(i) && x[k] > 0 && (b < 0 || x[k] > team[b][k])) b = i; }); if (b >= 0) { T[b] = n; used.add(b); } });
+    return T;
+  }
+  function cine(sum, done) {
+    cancelAnimationFrame(raf); const old = root.querySelector(".pk-cine"); if (old) old.remove();
+    const box = document.createElement("div"); box.className = "pk-cine"; box.innerHTML = `<canvas></canvas><div class="pk-cbar"><span class="pk-cdots"></span><button class="pk-b small" data-c="next">Suivant ›</button><button class="pk-b small ghost" data-c="skip">Passer</button></div><div class="pk-cend" hidden><button class="pk-b" data-c="replay">Revoir l'animation</button><button class="pk-b big" data-c="close">Continuer</button></div>`; root.appendChild(box);
+    const c = box.querySelector("canvas"), g = c.getContext("2d"), dpr = Math.min(2, W.devicePixelRatio || 1), team = sum.team.filter(x => LINES[x.l]).slice(0, 9), TT = awards(team), fmt = v => Math.round(v).toLocaleString("fr-FR");
+    const scenes = [{ k: "intro", d: 3 }].concat(team.map((x, i) => ({ k: "mon", d: 4.2 + .5 * Math.min(x.rk, LINES[x.l].ids.length), x, i })), [{ k: "end", d: 1e9 }]);
+    let si = 0, t0 = performance.now(), Wd = 0, Hd = 0;
+    const dots = () => { box.querySelector(".pk-cdots").innerHTML = scenes.map((_, i) => `<i class="${i === si ? "on" : i < si ? "done" : ""}"></i>`).join(""); };
+    const go = i => { si = Math.max(0, Math.min(scenes.length - 1, i)); t0 = performance.now(); const end = scenes[si].k === "end"; box.querySelector(".pk-cend").hidden = !end; box.querySelector(".pk-cbar").hidden = end; dots(); sfx(end ? (sum.place <= 4 ? "win" : "lose") : scenes[si].k === "mon" ? "place" : "go"); };
+    box.onclick = e => { e.stopPropagation(); const b = e.target.closest("[data-c]"); if (!b) { if (scenes[si].k !== "end") go(si + 1); return; } const k = b.dataset.c; if (k === "next") go(si + 1); else if (k === "skip") go(scenes.length - 1); else if (k === "replay") go(0); else { cancelAnimationFrame(raf); raf = 0; box.remove(); if (done) done(); } };
+    const ease = p => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+    const chip = (txt, x, y, col, sz) => { g.font = `800 ${sz}px system-ui,sans-serif`; const w = g.measureText(txt).width + sz * 1.1; g.fillStyle = col; g.beginPath(); g.roundRect(x, y - sz * .95, w, sz * 1.5, sz * .75); g.fill(); g.fillStyle = "#fff"; g.textAlign = "left"; g.fillText(txt, x + sz * .55, y + sz * .12); return w + 6; };
+    function draw(sc, t, T) {
+      const wide = Wd > Hd * 1.15; g.fillStyle = "#0a0f1c"; g.fillRect(0, 0, Wd, Hd);
+      if (sc.k === "intro") {
+        const gr = g.createRadialGradient(Wd / 2, Hd * .45, 0, Wd / 2, Hd * .45, Math.max(Wd, Hd) * .6); gr.addColorStop(0, sum.place === 1 ? "#6a5200" : sum.place <= 4 ? "#1e3f7a" : "#2a2f42"); gr.addColorStop(1, "#0a0f1c"); g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd);
+        if (sum.place <= 4) for (let i = 0; i < 70; i++) { g.fillStyle = ["#ffd84a", "#ff6b6b", "#5bb8ff", "#7dffa0", "#ef70ef"][i % 5]; g.fillRect((i * 97.3 + Math.sin(T + i) * 20) % Wd, ((T * (90 + i % 7 * 22) + i * 53) % (Hd + 40)) - 20, 7, 11); }
+        const e = ease(t / .7), big = Math.min(Wd * .16, Hd * .26) * (.6 + .4 * e); g.globalAlpha = e; label(sum.place === 1 ? "Victoire !" : sum.place + "ᵉ place", Wd / 2, Hd * .46, sum.place === 1 ? "#ffd84a" : "#fff", big, true);
+        g.globalAlpha = ease((t - .6) / .6); label(`${sum.name} · étape ${sum.st}-${sum.k}`, Wd / 2, Hd * .46 + big * .62, "#c8d4ea", Math.max(15, big * .2), true); label(`${sum.w} victoire${sum.w > 1 ? "s" : ""} · ${sum.lo} défaite${sum.lo > 1 ? "s" : ""}`, Wd / 2, Hd * .46 + big * .95, "#9fb0cc", Math.max(13, big * .16), false); g.globalAlpha = 1; return;
+      }
+      if (sc.k === "mon") {
+        const x = sc.x, l = LINES[x.l], forms = l.ids.slice(0, Math.min(x.rk, l.ids.length)), fin = forms[forms.length - 1], col = TCOL[MON[fin].t[0]], ranged = !!P.RANGED[l.role];
+        const px = wide ? Wd * .27 : Wd * .5, py = wide ? Hd * .62 : Hd * .36, z = Math.max(2.5, Math.round(Math.min(Hd / (wide ? 120 : 190), Wd / 220) * 2) / 2);
+        let gr = g.createRadialGradient(px, py - 10 * z, 0, px, py - 10 * z, Math.max(Wd, Hd) * .7); gr.addColorStop(0, col); gr.addColorStop(.55, "#141d33"); gr.addColorStop(1, "#0a0f1c"); g.globalAlpha = .85; g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd); g.globalAlpha = 1;
+        g.fillStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.ellipse(px, py + 4 * z, 34 * z, 9 * z, 0, 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 2; g.stroke();
+        // entrée, évolutions successives, puis attaque
+        const tE = .9 + (forms.length - 1) * .6, tA = tE + .3; let fi = 0, flash = 0; for (let j = 1; j < forms.length; j++) { const te = .9 + (j - 1) * .6; if (t >= te + .14) fi = j; if (t >= te && t < te + .45) flash = Math.max(flash, 1 - Math.abs((t - te) / .45 - .3) / .7); }
+        const ent = ease(t / .8), ex = -60 * z + (px + 60 * z) * ent, id = forms[fi];
+        if (t < .8) drawMon(id, "Walk", 2, ex, py, z, { loop: T * 1.4 });
+        else if (t >= tA && t < tA + .7) { drawMon(id, ranged ? "Shoot" : "Attack", 2, px, py, z, { p: (t - tA) / .7 }); const p = (t - tA) / .7; g.save(); g.globalCompositeOperation = "lighter";
+          if (l.role === "tank") { g.globalAlpha = 1 - p; g.strokeStyle = "#bfe3ff"; g.lineWidth = 5; g.beginPath(); g.ellipse(px, py - 12 * z, 22 * z * (.7 + p * .5), 26 * z * (.7 + p * .5), 0, 0, 7); g.stroke(); }
+          else if (ranged) { const bx = px + 14 * z + p * (wide ? Wd * .2 : Wd * .4), by = py - 12 * z, rg = g.createRadialGradient(bx, by, 0, bx, by, 14 * z); rg.addColorStop(0, "#fff"); rg.addColorStop(.3, col); rg.addColorStop(1, "rgba(0,0,0,0)"); g.globalAlpha = 1 - p * p; g.fillStyle = rg; g.beginPath(); g.arc(bx, by, 14 * z, 0, 7); g.fill(); g.strokeStyle = col; g.lineWidth = 3 * z; g.lineCap = "round"; g.beginPath(); g.moveTo(px + 14 * z, by); g.lineTo(bx, by); g.stroke(); }
+          else { g.globalAlpha = Math.max(0, 1 - p * 1.3); g.strokeStyle = col; g.lineWidth = 2.5 * z; g.lineCap = "round"; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(px + (24 + i * 5) * z, py - 12 * z, (10 + i * 5) * z * (.5 + p), -1 + i * .2, 1 - i * .2); g.stroke(); } }
+          g.restore(); }
+        else drawMon(id, "Idle", 1, px, py, z, { loop: T, flash: flash * .9 });
+        if (flash > 0) { g.save(); g.globalCompositeOperation = "lighter"; const r = 40 * z * (1.2 - flash * .5), rg = g.createRadialGradient(px, py - 12 * z, 0, px, py - 12 * z, r); rg.addColorStop(0, `rgba(255,255,255,${flash})`); rg.addColorStop(1, "rgba(140,210,255,0)"); g.fillStyle = rg; g.beginPath(); g.arc(px, py - 12 * z, r, 0, 7); g.fill(); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + T * 2; g.fillStyle = `rgba(255,245,180,${flash})`; g.fillRect(px + Math.cos(a) * r * .9 - 3, py - 12 * z + Math.sin(a) * r * .7 - 3, 6, 6); } g.restore(); }
+        // texte
+        const tx = wide ? Wd * .5 : Wd * .08, sz = Math.max(13, Math.min(Wd * (wide ? .017 : .04), Hd * .032)); let ty = wide ? Hd * .26 : Hd * .56;
+        const A = d => ease((t - d) / .5); g.textAlign = "left";
+        g.globalAlpha = A(.3); g.font = `900 ${sz * 2.3}px system-ui,sans-serif`; g.fillStyle = "#fff"; g.fillText(MON[id].n, tx, ty); const nw = g.measureText(MON[id].n).width; g.font = `800 ${sz * 1.4}px system-ui,sans-serif`; g.fillStyle = "#ffd84a"; g.fillText(stars(x.rk), tx + nw + sz * .6, ty);
+        ty += sz * 1.9; let cxp = tx; cxp += chip(ROLE[l.role].n, cxp, ty, "#3a4a6b", sz * .8); if (l.cl) cxp += chip(TFR[l.cl], cxp, ty, TCOL[l.cl], sz * .8); MON[id].t.forEach(tp => { cxp += chip(TFR[tp], cxp, ty, TCOL[tp], sz * .8); });
+        ty += sz * 2.2; g.globalAlpha = A(tE); g.font = `800 ${sz * 1.25}px system-ui,sans-serif`; g.fillStyle = "#ffd84a"; g.fillText(TT[sc.i] || "", tx, ty);
+        if (forms.length > 1) { ty += sz * 1.5; g.font = `600 ${sz * .9}px system-ui,sans-serif`; g.fillStyle = "#c8d4ea"; g.fillText(forms.map(i => MON[i].n).join("  →  "), tx, ty); }
+        ty += sz * .9; [["Dégâts infligés", x.d, "#ff8a5c"], ["Dégâts encaissés", x.t, "#6aa8ff"], ["Soins", x.h, "#6fe08f"], ["K.O.", x.k, "#ffd84a"], ["Combats", x.f, "#c8d4ea"]].forEach(([n, v, c2], i) => { if (!v && i === 2) return; ty += sz * 1.75; const a = A(tE + .2 + i * .15); g.globalAlpha = a; g.font = `600 ${sz}px system-ui,sans-serif`; g.fillStyle = "#9fb0cc"; g.fillText(n, tx, ty); g.font = `900 ${sz * 1.35}px system-ui,sans-serif`; g.fillStyle = c2; g.fillText(fmt(v * a), tx + sz * 10.5, ty); });
+        if ((x.it || []).length) { ty += sz * 1.4; g.globalAlpha = A(tE + 1); x.it.forEach((o, i) => { const im = ITEM[o] && img("it/" + ITEM[o].img + ".png"); if (im && im.ok) g.drawImage(im, tx + i * sz * 2.6, ty, sz * 2.2, sz * 2.2); }); }
+        g.globalAlpha = 1; return;
+      }
+      // tableau final : toute l'équipe
+      const gr = g.createLinearGradient(0, 0, 0, Hd); gr.addColorStop(0, "#14244a"); gr.addColorStop(.55, "#2f7d4c"); gr.addColorStop(1, "#4fb064"); g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd);
+      if (sum.place <= 4) { g.save(); g.globalCompositeOperation = "lighter"; for (let b = 0; b < 4; b++) { const tt = (T * .6 + b * .27) % 1, bx = Wd * (.15 + .23 * b + .04 * Math.sin(b * 7)), by = Hd * (.14 + .1 * (b % 2)), r = Hd * .16 * ease(tt); g.fillStyle = ["#ffd84a", "#ff8a8a", "#8fc7ff", "#9cf07a"][b]; g.globalAlpha = 1 - tt; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.fillRect(bx + Math.cos(a) * r - 2, by + Math.sin(a) * r - 2, 4, 4); } } g.restore(); }
+      const n = team.length, per = Math.min(n, wide ? 9 : 5), rows = Math.ceil(n / per), z = Math.max(2, Math.round(Math.min(Wd / (per * 48), Hd / (rows * 130)) * 2) / 2);
+      label(sum.place === 1 ? "Maître de l'Arène" : sum.place + "ᵉ sur 8", Wd / 2, Hd * .14, sum.place === 1 ? "#ffd84a" : "#fff", Math.min(Wd * .08, Hd * .09), true); label("Équipe finale", Wd / 2, Hd * .14 + Math.min(Wd * .05, Hd * .055), "#c8d4ea", Math.max(13, Math.min(Wd * .028, Hd * .03)), true);
+      team.forEach((x, i) => { const r = Math.floor(i / per), cnt = Math.min(per, n - r * per), cxm = Wd / 2 + (i % per - (cnt - 1) / 2) * Math.min(Wd / (per + .5), 46 * z), y = Hd * (rows > 1 ? .42 : .56) + r * 44 * z, id = P.formId(LINES[x.l], x.rk), e = ease((t - i * .12) / .5); if (e <= 0) return; drawMon(id, "Idle", 0, cxm, y + (1 - e) * 40, z, { loop: T + i * .4, alpha: e }); g.globalAlpha = e; starsAt(x.rk, cxm, y - 30 * z, Math.max(10, 5 * z)); label(MON[id].n, cxm, y + 12 * z, "#fff", Math.max(10, 4.2 * z), true); g.globalAlpha = 1; });
+    }
+    const tick = now => { if (!root || !box.isConnected) return; raf = requestAnimationFrame(tick); const w = box.clientWidth, h = box.clientHeight; if (w !== Wd || h !== Hd) { Wd = w; Hd = h; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } const sc = scenes[si], t = (now - t0) / 1000; if (t > sc.d) return go(si + 1); const save = cx; cx = g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false; try { draw(sc, t, now / 1000); } finally { cx = save; } };
+    team.forEach(x => LINES[x.l].ids.forEach(i => sprite(i))); go(0); raf = requestAnimationFrame(tick);
+  }
+  // ---------- carrousel ----------
+  function carBar() {
+    const el = $("#pk-carbar"), C = UI.car; if (!el) return; if (!C) { el.hidden = true; return; } const cur = C.done ? null : C.order[C.turn], mine = cur === G.me.id, nm = id => (G.players.find(p => p.id === id) || {}).name || "?";
+    el.hidden = false; el.innerHTML = `<b>Carrousel</b> <span class="${mine ? "me" : ""}">${C.done ? "terminé" : mine ? "à toi de choisir ! <em id=\"pk-cart\"></em>" : "tour de " + esc(nm(cur))}</span><div>${C.order.map((id, i) => `<i class="${i < C.turn ? "done" : i === C.turn && !C.done ? "on" : ""} ${id === G.me.id ? "me" : ""}">${esc(nm(id))}</i>`).join("")}</div>`;
+  }
+  function carStart() { if (!G.car || G.car.done) return false; UI.carSel = null; carStep(); return true; }
+  function carStep() {   // partie solo, ou hôte en multijoueur
+    const C = UI.car = G.car; if (G.multi && NET.host) send({ t: "car", car: C }); clearTimeout(UI.carTm); carBar(); drawInfo();
+    if (C.done) { UI.carTm = setTimeout(() => { UI.car = null; UI.carSel = null; carBar(); if (G.multi) hostRound(); else { evoCheck(); drawAll(); showChoice(); } }, 1200); return; }
+    const p = P.carTurn(), human = !p.bot && (!G.multi || p === G.me || !!NET.members[p.cid]), wait = human ? 15000 : 750; UI.carDl = Date.now() + wait;
+    UI.carTm = setTimeout(() => { if (p === G.me && UI.carSel != null && C.opts[UI.carSel] && C.opts[UI.carSel].by == null) P.carPick(p.id, UI.carSel); else P.carBot(p.id); if (p !== G.me) sfx("place"); carStep(); }, wait);
+  }
+  function carChoose(i) { const C = UI.car; if (!C || C.done || C.order[C.turn] !== G.me.id || !C.opts[i] || C.opts[i].by != null) return; sfx("buy"); if (G.multi && !NET.host) { send({ t: "carpick", cid: NET.cid, i }); return; } clearTimeout(UI.carTm); P.carPick(G.me.id, i); UI.carSel = null; carStep(); }
+  function drawCar(now) {
+    const L = UI.L, C = UI.car, t = now / 1000, n = C.opts.length, mx = L.ox + L.bw / 2, my = L.oy + L.hw * 2.9, rx = L.hw * 2.7, ry = L.hw * 1.8, list = []; UI.carPos = [];
+    const left = Math.max(0, Math.ceil((UI.carDl - Date.now()) / 1000)), el = $("#pk-cart"); if (el && el.textContent !== String(left)) el.textContent = left;
+    C.opts.forEach((o, i) => { const a = t * .3 + i / n * 6.283, x = mx + Math.cos(a) * rx, y = my + Math.sin(a) * ry, id = LINES[o.l].ids[0], taken = o.by != null; UI.carPos[i] = taken ? null : [x, y];
+      list.push({ y, f: () => { if (UI.carSel === i && !taken) { cx.strokeStyle = "#ffe066"; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(x, y + 2 * L.z, 14 * L.z, 6 * L.z, 0, 0, 7); cx.stroke(); }
+        drawMon(id, taken ? "Idle" : "Walk", dirOf(-Math.sin(a) * rx, Math.cos(a) * ry), x, y, L.z, { loop: t + i * .3, alpha: taken ? .25 : 1 });
+        if (taken) label("pris par " + ((G.players.find(p => p.id === o.by) || {}).name || "?"), x, y - L.hw * .55, "#9fb0cc", Math.max(10, L.hw * .14), true);
+        else { const im = img("it/" + ITEM[o.it].img + ".png"), s2 = Math.max(18, L.hw * .3); if (im.ok) { cx.fillStyle = "rgba(8,12,20,.75)"; cx.beginPath(); cx.arc(x, y - L.hw * .72, s2 * .62, 0, 7); cx.fill(); cx.drawImage(im, x - s2 / 2, y - L.hw * .72 - s2 / 2, s2, s2); } label(MON[id].n, x, y + L.hw * .36, COSTC[LINES[o.l].c - 1], Math.max(10, L.hw * .15), true); } } }); });
+    list.sort((a, b) => a.y - b.y).forEach(o => o.f());
+  }
+
   const SAVEK = () => "pk_save_v1_" + (API.uid || "x");
-  function saveGame() { if (!G || G.multi || G.phase !== "plan") return; try { localStorage.setItem(SAVEK(), P.save()); } catch (_) {} }
+  function saveGame() { if (!G || G.multi || G.phase !== "plan") return; G.gs = UI.gs; try { localStorage.setItem(SAVEK(), P.save()); } catch (_) {} }
   function dropSave() { try { localStorage.removeItem(SAVEK()); } catch (_) {} }
   function peekSave() { try { const o = JSON.parse(localStorage.getItem(SAVEK()) || "null"); if (!o || !o.players || o.v !== ("1:" + P.SET.name + ":" + LINES.length)) return null; const i = P.roundInfo(o.round); return { st: i.st, k: i.k, hp: o.players[0].hp }; } catch (_) { return null; } }
   function guide(k) {
@@ -241,13 +357,13 @@
   function start(diff, resume) {
     if (resume) { let str = null; try { str = localStorage.getItem(SAVEK()); } catch (_) {} G = str && P.load(str); if (!G) { dropSave(); note("Sauvegarde illisible."); return menu(); } UI.diff = G.diff; }
     else { UI.diff = diff; G = P.newGame({ diff, name: API.name || "Toi" }); }
-    enter(); showChoice();
+    UI.gs = (resume && G.gs) || newGs(); enter(); if (!carStart()) showChoice();
   }
   function enter() {
     cancelAnimationFrame(raf); UI.sim = null; UI.mine = null; UI.sel = null; UI.selItem = null; UI.fx = []; UI.txt = []; UI.fade = {}; UI.hit = {}; UI.evo = []; UI.last = 0; UI.lastSim = null; UI.dmgFoe = false; UI.scout = null; UI.locked = false; UI.flip = false; UI.mySide = 0; UI.speed = 1;
     root.innerHTML = `<div class="pk-game">
       <div class="pk-top"><button class="pk-b ghost small" data-a="leave">✕</button><div class="pk-round" id="pk-round"></div><div class="pk-dots" id="pk-dots"></div><div class="pk-timer" id="pk-timer" ${G.multi ? "" : "hidden"}></div><span class="pk-sp"></span><div class="pk-hpme" id="pk-hpme"></div><button class="pk-b small" data-a="mute" id="pk-mute" title="Son">${SF.vol ? "🔊" : "🔇"}</button><button class="pk-b small pk-plb" data-a="pl">Joueurs</button>${G.multi ? "" : `<button class="pk-b small" data-a="speed" id="pk-speed">×1</button>`}</div>
-      <div class="pk-mid"><aside class="pk-syn" id="pk-syn"></aside><div class="pk-stage"><canvas id="pk-cv"></canvas><div class="pk-scout" id="pk-scout" hidden></div><div class="pk-info" id="pk-info" hidden></div><div class="pk-banner" id="pk-banner" hidden></div></div><aside class="pk-pl" id="pk-pl"><div id="pk-pl-list"></div><div class="pk-dmgbox" id="pk-dmg"></div></aside></div>
+      <div class="pk-mid"><aside class="pk-syn" id="pk-syn"></aside><div class="pk-stage"><canvas id="pk-cv"></canvas><div class="pk-scout" id="pk-scout" hidden></div><div class="pk-carbar" id="pk-carbar" hidden></div><div class="pk-info" id="pk-info" hidden></div><div class="pk-banner" id="pk-banner" hidden></div></div><aside class="pk-pl" id="pk-pl"><div id="pk-pl-list"></div><div class="pk-dmgbox" id="pk-dmg"></div></aside></div>
       <div class="pk-inv" id="pk-inv"></div>
       <div class="pk-bot"><div class="pk-eco" id="pk-eco"></div><div class="pk-shop" id="pk-shop"></div><button class="pk-b go" data-a="go" id="pk-go">Combat !</button></div></div>`;
     cv = $("#pk-cv"); cx = cv.getContext("2d");
@@ -345,7 +461,8 @@
   }
   function drawInfo() {
     const box = $("#pk-info"); let h = "";
-    if (UI.sim && UI.selU && who() === G.me) { const u = UI.sim.units.find(q => q.id === UI.selU); if (u) h = `<div class="pk-ih">${portrait(u.mid, 48)}<div><b>${esc(u.name)}</b> <span class="pk-st">${u.wild ? "" : stars(u.rk)}</span><div>${u.wild ? "" : roleChip(u.role) + clChip(u.cl)}${chips(u.types)}</div></div><button class="pk-b ghost small" data-a="info-x">✕</button></div><p class="pk-stats">PV <b>${Math.max(0, Math.round(u.hp))}/${u.hpm}</b> · Att. <b>${Math.round(u.atk)}</b> · Déf. <b>${Math.round(u.def)}</b> · Déf. Spé. <b>${Math.round(u.sdf)}</b> · Vit. <b>${u.as.toFixed(2)}</b> · Portée <b>${u.r}</b></p>${u.mv ? `<p class="pk-mv"><b>${esc(u.mv[0])}</b> <em>${u.mmax} PP</em><br>${esc(P.mvDesc(u.mv, u.atype, u.pw * u.ap))}</p>` : ""}${itList(u.it)}<p class="pk-dmg">Dégâts infligés <b>${Math.round(u.dealt)}</b> · subis <b>${Math.round(u.taken)}</b>${u.healed ? ` · soins <b>${Math.round(u.healed)}</b>` : ""}</p>`; }
+    if (UI.car && UI.carSel != null && UI.car.opts[UI.carSel]) { const o = UI.car.opts[UI.carSel], l = LINES[o.l], id = l.ids[0], s2 = P.statOf(l, 1), mine = !UI.car.done && UI.car.order[UI.car.turn] === G.me.id; h = `<div class="pk-ih">${portrait(id, 48)}<div><b>${esc(MON[id].n)}</b> <span class="pk-cc"><i class="pk-coin"></i>${l.c}</span><div>${roleChip(l.role)}${clChip(l.cl)}${chips(MON[id].t)}</div></div></div><p class="pk-mv"><b>${esc(l.mv[0])}</b><br>${esc(P.mvDesc(l.mv, MON[id].t[0], s2.pw))}</p><p class="pk-note">${l.ids.length > 1 ? "Évolue jusqu'à " + esc(MON[l.ids[l.ids.length - 1]].n) + "." : "N'évolue pas."} Tu possèdes ${P.owned(G.me).filter(x => x.l === o.l).reduce((a, x) => a + Math.pow(3, x.rk - 1), 0)} exemplaire(s).</p>${itList([o.it])}${o.by == null ? `<button class="pk-b big" data-a="carpick" ${mine ? "" : "disabled"}>${mine ? "Prendre " + esc(MON[id].n) : "Attends ton tour"}</button>` : ""}`; }
+    else if (UI.sim && UI.selU && who() === G.me) { const u = UI.sim.units.find(q => q.id === UI.selU); if (u) h = `<div class="pk-ih">${portrait(u.mid, 48)}<div><b>${esc(u.name)}</b> <span class="pk-st">${u.wild ? "" : stars(u.rk)}</span><div>${u.wild ? "" : roleChip(u.role) + clChip(u.cl)}${chips(u.types)}</div></div><button class="pk-b ghost small" data-a="info-x">✕</button></div><p class="pk-stats">PV <b>${Math.max(0, Math.round(u.hp))}/${u.hpm}</b> · Att. <b>${Math.round(u.atk)}</b> · Déf. <b>${Math.round(u.def)}</b> · Déf. Spé. <b>${Math.round(u.sdf)}</b> · Vit. <b>${u.as.toFixed(2)}</b> · Portée <b>${u.r}</b></p>${u.mv ? `<p class="pk-mv"><b>${esc(u.mv[0])}</b> <em>${u.mmax} PP</em><br>${esc(P.mvDesc(u.mv, u.atype, u.pw * u.ap))}</p>` : ""}${itList(u.it)}<p class="pk-dmg">Dégâts infligés <b>${Math.round(u.dealt)}</b> · subis <b>${Math.round(u.taken)}</b>${u.healed ? ` · soins <b>${Math.round(u.healed)}</b>` : ""}</p>`; }
     else if ((!UI.sim || who() !== G.me) && UI.sel && P.owned(who()).includes(UI.sel)) { const x = UI.sel, l = LINES[x.l], id = P.formId(l, x.rk), s = P.statOf(l, x.rk), nx = P.canEvo(x) ? MON[l.ids[x.rk]].n : null; h = `<div class="pk-ih">${portrait(id, 48)}<div><b>${esc(MON[id].n)}</b> <span class="pk-st">${stars(x.rk)}</span><div>${roleChip(l.role)}${clChip(l.cl)}${chips(MON[id].t)}</div></div><button class="pk-b ghost small" data-a="info-x">✕</button></div><p class="pk-stats">PV <b>${s.hpm}</b> · Att. <b>${Math.round(s.atk)}</b> (${s.phys ? "physique" : "spéciale"}) · Déf. <b>${s.def}</b> · Déf. Spé. <b>${s.sdf}</b> · Vit. <b>${s.as.toFixed(2)}</b> · Portée <b>${s.r}</b></p><p class="pk-mv"><b>${esc(l.mv[0])}</b> <em>${s.mmax} PP</em><br>${esc(P.mvDesc(l.mv, MON[id].t[0], s.pw))}</p><p class="pk-note">${esc(ROLE[l.role].n)} : ${esc(ROLE[l.role].d)}</p>${itList(x.it)}<p class="pk-note">${x.rk >= 3 ? "Rang maximum." : nx ? `3 exemplaires : évolue en <b>${esc(nx)}</b>.` : "3 exemplaires : monte d'un rang (pas d'évolution)."}</p>${who() === G.me && !UI.locked && x.it.length ? `<button class="pk-b small" data-a="unequip">Retirer ses objets</button> ` : ""}${who() === G.me && !UI.locked ? `<button class="pk-b small sell" data-a="sell">Vendre <i class="pk-coin"></i>${P.sellVal(x)}</button>` : ""}`; }
     box.hidden = !h; box.innerHTML = h;
   }
@@ -359,10 +476,10 @@
     if (t.closest("[data-pick]")) return pickChoice(+t.closest("[data-pick]").dataset.pick);
     const pop = t.closest(".pk-pop"); if (pop) { const gi = t.closest("[data-gi]"); if (gi) { const I = ITEM[gi.dataset.gi]; pop.querySelectorAll(".pk-gcell.on").forEach(c => c.classList.remove("on")); gi.classList.add("on"); pop.querySelector("#pk-gdet").innerHTML = `${itemImg(I.id, "big")}<div><b>${esc(I.n)}</b><p>${esc(statTxt(I))}</p><small>${itemImg(I.mk[0], "s")} ${esc(ITEM[I.mk[0]].n)} + ${itemImg(I.mk[1], "s")} ${esc(ITEM[I.mk[1]].n)}</small></div>`; } else if (t === pop || t.closest("[data-x]")) pop.remove(); return; }
     const dt = t.closest("[data-dtab]"); if (dt) { if (dt.dataset.dtab === "foe") UI.dmgFoe = !UI.dmgFoe; else UI.dmgTab = dt.dataset.dtab; return drawDmg(); }
-    if (a) { if (a.a === "leave") { if (G.phase === "over" || confirm(G.multi ? "Quitter la partie multijoueur ?" : "Quitter ? La partie est sauvegardée, tu pourras la reprendre.")) menu(); } else if (a.a === "unscout") { UI.scout = null; UI.sel = null; drawAll(); } else if (a.a === "pl") $(".pk-game").classList.toggle("pl-open"); else if (a.a === "go") go(); else if (a.a === "xp") { const l0 = G.me.lvl; if (act(() => P.buyXp(G.me))) sfx(G.me.lvl > l0 ? "lvl" : "xp"); } else if (a.a === "roll") { if (act(() => P.reroll(G.me))) sfx("roll"); } else if (a.a === "sell") sellSel(); else if (a.a === "unequip") { if (UI.sel) useItem("magnet", UI.sel); } else if (a.a === "iguide") itemGuide(); else if (a.a === "mute") { SF.vol = SF.vol ? 0 : 1; try { localStorage.setItem("pk_mute", SF.vol ? "0" : "1"); } catch (_) {} $("#pk-mute").textContent = SF.vol ? "🔊" : "🔇"; sfx("place"); } else if (a.a === "info-x") { UI.sel = null; UI.selU = null; drawInfo(); } else if (a.a === "speed") { UI.speed = UI.speed === 1 ? 2 : UI.speed === 2 ? 4 : 1; $("#pk-speed").textContent = "×" + UI.speed; } else if (a.a === "again") start(UI.diff); else if (a.a === "menu") menu(); return; }
+    if (a) { if (a.a === "leave") { if (G.phase === "over" || confirm(G.multi ? "Quitter la partie multijoueur ?" : "Quitter ? La partie est sauvegardée, tu pourras la reprendre.")) menu(); } else if (a.a === "unscout") { UI.scout = null; UI.sel = null; drawAll(); } else if (a.a === "pl") $(".pk-game").classList.toggle("pl-open"); else if (a.a === "go") go(); else if (a.a === "xp") { const l0 = G.me.lvl; if (act(() => P.buyXp(G.me))) sfx(G.me.lvl > l0 ? "lvl" : "xp"); } else if (a.a === "roll") { if (act(() => P.reroll(G.me))) sfx("roll"); } else if (a.a === "sell") sellSel(); else if (a.a === "carpick") { if (UI.carSel != null) carChoose(UI.carSel); } else if (a.a === "cine") { const m = $(".pk-modal"); if (m) m.remove(); cine(UI.lastSum, () => endModal()); } else if (a.a === "unequip") { if (UI.sel) useItem("magnet", UI.sel); } else if (a.a === "iguide") itemGuide(); else if (a.a === "mute") { SF.vol = SF.vol ? 0 : 1; try { localStorage.setItem("pk_mute", SF.vol ? "0" : "1"); } catch (_) {} $("#pk-mute").textContent = SF.vol ? "🔊" : "🔇"; sfx("place"); } else if (a.a === "info-x") { UI.sel = null; UI.selU = null; drawInfo(); } else if (a.a === "speed") { UI.speed = UI.speed === 1 ? 2 : UI.speed === 2 ? 4 : 1; $("#pk-speed").textContent = "×" + UI.speed; } else if (a.a === "again") start(UI.diff); else if (a.a === "menu") menu(); return; }
     const scp = t.closest("[data-scout]"); if (scp) { const p = G.players.find(q => q.id === +scp.dataset.scout); UI.scout = !p || p === G.me || p.dead || UI.scout === p.id ? null : p.id; UI.sel = null; UI.selU = null; UI.selItem = null; $(".pk-game").classList.remove("pl-open"); drawAll(); return; }
     const b = t.closest("[data-buy]"); if (b) { if (UI.locked || who() !== G.me) return; const ok = act(() => P.buy(G.me, +b.dataset.buy)); if (ok) sfx("buy"); if (ok === false) sfx("err"), note(G.me.gold < LINES[G.me.shop[+b.dataset.buy]].c ? "Pas assez d'or." : "Banc et terrain pleins."); return; }
-    const it = t.closest("[data-item]"); if (it) { if (UI.locked || Date.now() - (UI.skipClick || 0) < 300) return; const i = it.dataset.item === "magnet" ? "magnet" : +it.dataset.item; UI.selItem = UI.selItem === i ? null : i; drawInv(); return; }
+    const it = t.closest("[data-item]"); if (it) { if (UI.locked || Date.now() - (UI.skipClick || 0) < 300) return; const i = it.dataset.item === "magnet" ? "magnet" : +it.dataset.item; if (i !== "magnet" && ITEM[G.me.items[i]] && ITEM[G.me.items[i]].anvil) { if (G.phase === "plan" && !UI.sim && act(() => P.openAnvil(G.me, i))) { sfx("star"); UI.selItem = null; drawInv(); showChoice(); } return; } UI.selItem = UI.selItem === i ? null : i; drawInv(); return; }
     const sy = t.closest("[data-syn]"); if (sy) traitPop(sy.dataset.syn);
   }
   // ---------- souris et tactile sur le plateau ----------
@@ -370,6 +487,7 @@
   function unitAtCell(c, p) { p = p || G.me; if (!c) return null; if (c.bench != null) return p.bench[c.bench]; if (c.R >= 4) return p.board.find(x => x.r === c.R - 4 && x.c === c.C) || null; return null; }
   function pDown(e) {
     const [mx, my] = ptr(e);
+    if (UI.car) { let b = null, bd = UI.L.hw * .7; (UI.carPos || []).forEach((q, i) => { if (!q) return; const d = Math.hypot(mx - q[0], my - (q[1] - UI.L.hw * .25)); if (d < bd) { bd = d; b = i; } }); UI.carSel = b; drawInfo(); return; }
     if (who() !== G.me || (UI.locked && !UI.sim)) { const x = unitAtCell(cellAt(mx, my), who()); UI.sel = x && UI.sel !== x ? x : null; drawInfo(); return; }
     if (UI.sim) { let best = null, bd = UI.L.hw * .6; UI.sim.units.forEach(u => { const q = UI.pos && UI.pos[u.id]; if (!q || !u.alive) return; const d = Math.hypot(mx - q[0], my - (q[1] - UI.L.hw * .25)); if (d < bd) { bd = d; best = u; } }); UI.selU = best ? best.id : null; drawInfo(); return; }
     if (G.phase !== "plan") return; const c = cellAt(mx, my), x = unitAtCell(c);
@@ -392,8 +510,8 @@
   // ---------- choix (badges, artefacts, safari) ----------
   function showChoice() {
     const old = $(".pk-modal"); if (old) old.remove(); const c = G && G.me.choices[0]; if (!c || UI.sim) return;
-    const T = { badge: ["Choisis un badge", "Son effet dure toute la partie."], art: ["Butin du boss", "Choisis un artefact."], safari: ["Parc Safari", "Un Pokémon t'est offert, avec l'objet qu'il tient."] }[c.k];
-    const card = (o, i) => c.k === "badge" ? `<button class="pk-ch" data-pick="${i}"><img class="pk-ii big" src="${base}it/${BADGE[o][1]}.png" alt=""><b>${esc(BADGE[o][0])}</b><small>${esc(BADGE[o][2])}</small></button>` : c.k === "art" ? `<button class="pk-ch" data-pick="${i}">${itemImg(o, "big")}<b>${esc(ITEM[o].n)}</b><small>${esc(statTxt(ITEM[o]))}</small></button>` : `<button class="pk-ch" data-pick="${i}" style="--c:${COSTC[LINES[o.l].c - 1]}">${portrait(LINES[o.l].ids[0], 64)}<b>${esc(MON[LINES[o.l].ids[0]].n)}</b><span>${clChip(LINES[o.l].cl)}${chips(MON[LINES[o.l].ids[0]].t)}</span><small>tient ${itemImg(o.it, "s")} ${esc(ITEM[o.it].n)}</small></button>`;
+    const T = c.k === "anvil" ? [{ comp: "Enclume de composants", full: "Enclume d'objets", art: "Enclume d'artefacts" }[c.kind], "Choisis ce que tu forges."] : { badge: ["Choisis un badge", "Son effet dure toute la partie."], art: ["Butin du boss", "Choisis un artefact."], safari: ["Parc Safari", "Un Pokémon t'est offert, avec l'objet qu'il tient."] }[c.k];
+    const card = (o, i) => c.k === "anvil" ? `<button class="pk-ch" data-pick="${i}">${itemImg(o, "big")}<b>${esc(ITEM[o].n)}</b><small>${esc(statTxt(ITEM[o]))}</small></button>` : c.k === "badge" ? `<button class="pk-ch" data-pick="${i}"><img class="pk-ii big" src="${base}it/${BADGE[o][1]}.png" alt=""><b>${esc(BADGE[o][0])}</b><small>${esc(BADGE[o][2])}</small></button>` : c.k === "art" ? `<button class="pk-ch" data-pick="${i}">${itemImg(o, "big")}<b>${esc(ITEM[o].n)}</b><small>${esc(statTxt(ITEM[o]))}</small></button>` : `<button class="pk-ch" data-pick="${i}" style="--c:${COSTC[LINES[o.l].c - 1]}">${portrait(LINES[o.l].ids[0], 64)}<b>${esc(MON[LINES[o.l].ids[0]].n)}</b><span>${clChip(LINES[o.l].cl)}${chips(MON[LINES[o.l].ids[0]].t)}</span><small>tient ${itemImg(o.it, "s")} ${esc(ITEM[o.it].n)}</small></button>`;
     const m = document.createElement("div"); m.className = "pk-modal"; m.innerHTML = `<div class="pk-mbox"><h2>${T[0]}</h2><p>${T[1]}</p><div class="pk-chs">${c.opts.map(card).join("")}</div></div>`; root.appendChild(m);
   }
   function pickChoice(i) { P.choose(G.me, i); evoCheck(); drawAll(); showChoice(); }
@@ -402,21 +520,25 @@
     if (!G || G.phase !== "plan" || UI.sim) return;
     if (G.multi) return netReady();
     if ($(".pk-modal")) return;
-    if (!G.me.board.length && P.owned(G.me).length) return note("Place au moins un Pokémon sur le terrain.");
-    P.fillBoard(G.me); sfx("go"); UI.sel = null; UI.selItem = null; UI.drag = null; UI.scout = null; const mine = P.prepareFights(); P.resolveOthers(mine);
+    if (UI.car) return; P.fillBoard(G.me); snapTeam(); sfx("go"); UI.sel = null; UI.selItem = null; UI.drag = null; UI.scout = null; const mine = P.prepareFights(); P.resolveOthers(mine);
     UI.mine = mine; UI.flip = false; UI.mySide = 0; UI.fx = []; UI.txt = []; UI.fade = {}; UI.hit = {}; UI.selU = null; UI.acc = 0; UI.overAt = 0; UI.sim = P.simInit(mine.A, mine.B, mine.seed, true); drawAll();
     banner(mine.b ? `Combat contre <b>${esc(mine.b.name)}</b>` : `<b>${esc(phaseName())}</b>`, "vs", 1500);
   }
   function endFight() {
-    const S = UI.sim, f = UI.mine, me = G.me; P.resolveFight(f, S); UI.lastSim = S; UI.lastSide = UI.mySide; UI.sim = null; UI.mine = null; UI.selU = null;
+    const S = UI.sim, f = UI.mine, me = G.me; P.resolveFight(f, S); tally(S, 0, S.win === 0); UI.lastSim = S; UI.lastSide = UI.mySide; UI.sim = null; UI.mine = null; UI.selU = null;
     P.roundEnd();
     if (G.phase === "over") return over();
     resBanner(me);
-    evoCheck(); drawAll(); showChoice();
+    evoCheck(); drawAll(); if (!carStart()) showChoice();
   }
   function over() {
-    const me = G.me, pl = me.place || 1, L = G.players.slice().sort((a, b) => a.place - b.place); if (!G.multi) dropSave();
-    UI.sim = null; UI.locked = true; drawAll(); const m = document.createElement("div"); m.className = "pk-modal"; m.innerHTML = `<div class="pk-mbox"><h2>${pl === 1 ? "Victoire ! Tu es le Maître de l'Arène" : `Tu termines ${pl}ᵉ sur 8`}</h2><p>Partie terminée à l'étape ${G.info.st}-${G.info.k}.</p><div class="pk-rank">${L.map(p => `<div class="${p === me ? "me" : ""}"><b>${p.place}</b> ${esc(p.name)}</div>`).join("")}</div><div class="pk-mrow">${G.multi ? "" : `<button class="pk-b big" data-a="again">Rejouer</button>`}<button class="pk-b ${G.multi ? "big" : ""}" data-a="menu">Menu</button></div></div>`; root.appendChild(m);
+    if (!G.multi) dropSave(); UI.sim = null; UI.car = null; UI.locked = true; drawAll(); carBar();
+    if (UI.gs && !UI.gs.done) { UI.gs.done = true; UI.lastSum = mkSum(); histAdd(UI.lastSum); return cine(UI.lastSum, () => endModal()); }
+    endModal();
+  }
+  function endModal() {
+    const me = G.me, pl = me.place || 1, L = G.players.slice().sort((a, b) => a.place - b.place); if (!raf) raf = requestAnimationFrame(frame);
+    const m = document.createElement("div"); m.className = "pk-modal"; m.innerHTML = `<div class="pk-mbox"><h2>${pl === 1 ? "Victoire ! Tu es le Maître de l'Arène" : `Tu termines ${pl}ᵉ sur 8`}</h2><p>Partie terminée à l'étape ${G.info.st}-${G.info.k}.</p><div class="pk-rank">${L.map(p => `<div class="${p === me ? "me" : ""}"><b>${p.place}</b> ${esc(p.name)}</div>`).join("")}</div><div class="pk-mrow">${UI.lastSum ? `<button class="pk-b" data-a="cine">Revoir le résumé</button>` : ""}${G.multi ? "" : `<button class="pk-b big" data-a="again">Rejouer</button>`}<button class="pk-b ${G.multi ? "big" : ""}" data-a="menu">Menu</button></div></div>`; root.appendChild(m);
   }
   const resBanner = (me, ms) => { const l = me.last; if (!l) return; sfx(l.won ? "win" : "lose"); const lt = l.loot && l.loot.length ? `<div class="pk-loot">${l.loot.map(id => itemImg(id)).join("")}</div>` : ""; banner(`${l.won ? "<b class='w'>Victoire !</b>" : `<b class='l'>Défaite</b> · −${l.dmg} PV`}${lt}`, l.won ? "win" : "lose", ms || 2200); };
 
@@ -458,9 +580,10 @@
   function hostStart() {
     const M = memList().slice(0, 8); if (!M.includes(NET.cid)) return note("Connexion en cours, réessaie dans un instant.");
     NET.started = true; NET.seenHost = true; NET.ch.track({ name: API.name || "Joueur", host: true, started: true, at: NET.at });
-    G = P.newGame({ diff: UI.diff || 1, humans: M.map(k => ({ cid: k, name: NET.members[k].name })), me: NET.cid }); enter(); hostRound();
+    G = P.newGame({ diff: UI.diff || 1, humans: M.map(k => ({ cid: k, name: NET.members[k].name })), me: NET.cid }); UI.gs = newGs(); enter(); hostRound();
   }
   function hostRound() {
+    if (G.car && !G.car.done) return carStep();
     const plan = G.info.st === 1 ? 30 : 40; NET.got = {}; NET.lockR = -1;
     const msg = { t: "round", g: JSON.parse(P.save()), plan }; send(msg); clientRound(msg, true);
     clearTimeout(NET.tm); NET.tm = setTimeout(hostLock, plan * 1000 + 3000);
@@ -477,17 +600,21 @@
   }
   function hostResolve() {
     if (!NET.host || !G || G.phase !== "fight") return; G.fights.forEach(f => P.resolveFight(f, f.S)); P.roundEnd();
+    if (UI.sim && UI.mine && !UI.mine.spect) tally(UI.sim, UI.mySide, G.me.last ? !!G.me.last.won : null);
     if (G.phase === "over") { send({ t: "over", g: JSON.parse(P.save()) }); over(); } else hostRound();
   }
   function onMsg(m) {
     if (!m || !NET.on) return;
-    if (NET.host) { if (m.t === "state" && G && G.phase === "plan" && m.r === G.round) { const p = G.players.find(q => q.cid === m.cid); if (p && !p.dead && !p.bot) { P.applyState(p, m.p); NET.got[m.cid] = 1; hostCheck(); } } return; }
+    if (NET.host) { if (m.t === "carpick" && G && G.car && !G.car.done) { const p = P.carTurn(); if (p && p.cid === m.cid && G.car.opts[m.i] && G.car.opts[m.i].by == null) { clearTimeout(UI.carTm); P.carPick(p.id, m.i); carStep(); } return; }
+      if (m.t === "state" && G && G.phase === "plan" && m.r === G.round) { const p = G.players.find(q => q.cid === m.cid); if (p && !p.dead && !p.bot) { P.applyState(p, m.p); NET.got[m.cid] = 1; hostCheck(); } } return; }
     if (m.t === "round") { if (m.g.players.some(p => p.cid === NET.cid)) clientRound(m, false); }
+    else if (m.t === "car") { if (!G || !G.multi) return; const turn0 = UI.car ? UI.car.turn : -1; UI.car = m.car; if (m.car.turn !== turn0) { UI.carDl = Date.now() + 15000; if (turn0 >= 0) sfx("place"); } if (UI.carSel != null && m.car.opts[UI.carSel] && m.car.opts[UI.carSel].by != null) UI.carSel = null; carBar(); drawInfo(); }
     else if (m.t === "fight") { if (G && G.multi && m.r === G.round) clientFight(m, false); }
-    else if (m.t === "over") { if (!G || !G.multi) return; G = P.setG(m.g, NET.cid); G.phase = "over"; over(); }
+    else if (m.t === "over") { if (!G || !G.multi) return; if (UI.sim && UI.mine && !UI.mine.spect) { const l = (m.g.players.find(p => p.cid === NET.cid) || {}).last; tally(UI.sim, UI.mySide, l ? !!l.won : null); } G = P.setG(m.g, NET.cid); G.phase = "over"; over(); }
   }
   function clientRound(msg, isHost) {
-    if (!isHost) { G = P.setG(msg.g, NET.cid); G.phase = "plan"; if (!$("#pk-round")) enter(); }
+    if (!isHost) { const first = !G || !G.multi || !$("#pk-round"); if (UI.sim && UI.mine && !UI.mine.spect && msg.g.players.some(p => p.cid === NET.cid)) { const l = (msg.g.players.find(p => p.cid === NET.cid) || {}).last; tally(UI.sim, UI.mySide, l ? !!l.won : null); } G = P.setG(msg.g, NET.cid); G.phase = "plan"; if (first) { UI.gs = newGs(); enter(); } }
+    UI.car = null; UI.carSel = null; carBar();
     const old = $(".pk-modal"); if (old) old.remove();
     if (UI.sim) { UI.lastSim = UI.sim; UI.lastSide = UI.mySide; } UI.sim = null; UI.mine = null; UI.sel = null; UI.selU = null; UI.selItem = null; UI.drag = null; UI.flip = false; UI.mySide = 0; UI.deadline = Date.now() + msg.plan * 1000; const me = G.me; UI.locked = !!me.dead;
     if (UI.scout != null && !G.players.some(p => p.id === UI.scout && !p.dead)) UI.scout = null;
@@ -502,7 +629,7 @@
   }
   function clientFight(msg, isHost) {
     const me = G.me; if (!isHost) { msg.players.forEach(np => { const i = G.players.findIndex(p => p.id === np.id); if (i >= 0 && G.players[i] !== me) G.players[i] = np; }); G.phase = "fight"; }
-    const m = $(".pk-modal"); if (m) m.remove(); const pl = id => G.players.find(p => p.id === id), hum = id => id != null && !pl(id).bot;
+    snapTeam(); const m = $(".pk-modal"); if (m) m.remove(); const pl = id => G.players.find(p => p.id === id), hum = id => id != null && !pl(id).bot;
     const f = msg.fights.find(q => q.a === me.id || (q.b === me.id && !q.ghost)) || msg.fights.find(q => hum(q.a) || (hum(q.b) && !q.ghost)) || msg.fights[0]; if (!f) return;
     UI.locked = true; UI.drag = null; UI.sel = null; UI.selItem = null; UI.flip = f.b === me.id && !f.ghost; UI.mySide = UI.flip ? 1 : 0;
     UI.mine = { a: pl(f.a), b: f.b != null ? pl(f.b) : null, net: true, spect: f.a !== me.id && !UI.flip };
@@ -510,5 +637,5 @@
     UI.sim = P.simInit(P.mkTeam(f.A.units, f.A.badges, f.A.st), P.mkTeam(f.B.units, f.B.badges, f.B.st), f.seed, true); UI.sim.units.forEach(u => { u.dir = u.side === UI.mySide ? 4 : 0; });
     drawAll(); const opp = UI.flip ? UI.mine.a : UI.mine.b; banner(UI.mine.spect ? `Tu regardes <b>${esc(UI.mine.a.name)}</b>` : opp ? `Combat contre <b>${esc(opp.name)}</b>` : `<b>${esc(phaseName())}</b>`, "vs", 1500);
   }
-  W.PokeArena = { open, close, _t: { get G() { return G; }, UI, NET, go, start, P, netJoin, hostStart, netReady } };
+  W.PokeArena = { open, close, _t: { cine, history, carChoose, get G() { return G; }, UI, NET, go, start, P, netJoin, hostStart, netReady } };
 })();
