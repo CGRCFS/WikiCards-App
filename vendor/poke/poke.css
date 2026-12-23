@@ -133,6 +133,9 @@ body.pk-on{overflow:hidden}
 .pk-ty.pk-sy2{border-radius:99px}
 .pk-tym{display:inline-block;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:0 5px;border-radius:4px;margin:2px 3px 0 0;color:#dfe6f2;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 22%,transparent);white-space:nowrap}
 .pk-notes{margin-top:6px;font-size:13px;text-align:left}.pk-notes p{margin:2px 0}.pk-notes p.me{color:#9cf07a}.pk-notes p.foe{color:#ff9d9d}
+.pk-avs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
+.pk-avb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:14px;border:2px solid #ffffff1f;background:#ffffff0d}.pk-avb:hover{background:#ffffff1f}.pk-avb.on{border-color:#ffd84a;background:#ffd84a22}
+.pk-avb canvas{width:96px;height:96px;image-rendering:pixelated}.pk-b.sel{background:#ffd84a;color:#2a1c00;border-color:#fff3}
 /* place conseillée */
 .pk-posb{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:5px;color:#1a1200;background:#ffb35c;margin-right:4px;white-space:nowrap}.pk-posb.b{background:#8fc7ff;color:#06203a}
 .pk-card .pk-posb{position:absolute;left:9px;bottom:6px;width:56px;text-align:center;margin:0;border-radius:0 0 8px 8px;padding:1px 0}

@@ -312,7 +312,11 @@
   const badgeOK = (p, b) => { const o = BADGE[b][3]; return !o || !o.need || owned(p).some(x => LINES[pk(x.l)].ids[0] === o.need); };
   const BADGER = [3, 10, 16];
   let G = null;
-  const SAVEV = "3:" + SET.name + ":" + LINES.length;
+  const AVK = Object.keys(MON).filter(k => MON[k].av && k.slice(-1) !== "s");
+  // butin : les joueurs le ramassent sur le terrain avec leur Pokémon, les bots le prennent tout de suite
+  function collect(p, i) { const o = (p.orbs || []).splice(i, 1)[0]; if (!o) return null; if (o.id) p.items.push(o.id); else p.gold += o.g || 0; return o; }
+  function collectAll(p) { while (p.orbs && p.orbs.length) collect(p, 0); }
+  const SAVEV = "4:" + SET.name + ":" + LINES.length;
   const grng = () => { let a = G.rs = G.rs + 0x6D2B79F5 | 0, t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const strip = p => JSON.parse(JSON.stringify(p, (k, v) => k === "evos" || k === "ref" ? undefined : v));
   function save() { return JSON.stringify(G, (k, v) => ["rng", "me", "fights", "info", "evos", "ref"].includes(k) ? undefined : v); }
@@ -320,7 +324,7 @@
   // côté invité en multijoueur : copie locale de la partie, reçue de l'hôte
   function setG(o, cid) { G = o; G.rng = grng; G.rs = (Date.now() ^ (Math.random() * 1e9)) | 0; G.multi = true; G.info = roundInfo(G.round); G.me = G.players.find(p => p.cid === cid) || null; return G; }
   function recount() { SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; }); G.players.forEach(p => { if (p.dead) return; owned(p).forEach(x => { if (!LINES[x.l].multi) G.pool[pk(x.l)] = Math.max(0, G.pool[pk(x.l)] - Math.pow(3, x.rk - 1)); }); }); }
-  function applyState(p, st) { ["board", "bench", "items", "gold", "lvl", "xp", "shop", "badges", "free", "hero", "ratt", "ch1", "ch2"].forEach(k => { if (st[k] !== undefined) p[k] = st[k]; }); p.choices = []; p.evos = []; }
+  function applyState(p, st) { ["board", "bench", "items", "gold", "lvl", "xp", "shop", "badges", "free", "hero", "ratt", "ch1", "ch2", "orbs"].forEach(k => { if (st[k] !== undefined) p[k] = st[k]; }); p.choices = []; p.evos = []; }
   const pick = (L, R) => L[Math.floor(R() * L.length)];
   const shuf = (L, R) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
   const newPlayer = (id, name, bot) => ({ id, name, bot, hp: 100, gold: 0, lvl: 1, xp: 0, board: [], bench: Array(9).fill(null), items: [], shop: [], streak: 0, badges: [], choices: [], dead: false, place: 0, free: 0, last: null });
@@ -329,8 +333,8 @@
     G = { v: SAVEV, seed, rs: seed, rng: grng, round: -1, players: [], pool: {}, phase: "plan", diff: o.diff || 1, multi: !!o.humans };
     const names = shuf(BOTN, grng), H = o.humans || [{ name: o.name || "Toi" }];
     SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; });
-    H.slice(0, 8).forEach((h, i) => { const p = newPlayer(i, h.name, false); p.cid = h.cid || null; G.players.push(p); });
-    for (let i = G.players.length; i < 8; i++) G.players.push(newPlayer(i, names[i - 1], true));
+    H.slice(0, 8).forEach((h, i) => { const p = newPlayer(i, h.name, false); p.cid = h.cid || null; p.av = MON[h.av || o.av] ? (h.av || o.av) : AVK[0]; G.players.push(p); });
+    for (let i = G.players.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.av = pick(AVK, grng) + (grng() < .12 ? "s" : ""); if (!MON[p.av]) p.av = AVK[0]; G.players.push(p); }
     G.me = G.players.find(p => o.me && p.cid === o.me) || G.players[0]; roundStart(); return G;
   }
   // manches : 3 combats sauvages, puis des étapes de 6 (5 combats entre joueurs, puis un boss)
@@ -446,7 +450,7 @@
   }
   const BHP = [6000, 11000, 19000, 29000, 41000, 55000, 71000, 89000], BAT = [150, 215, 300, 390, 490, 600, 720, 860];
   function prepareFights() {
-    const inf = G.info, alive = G.players.filter(p => !p.dead); G.fights = [];
+    const inf = G.info, alive = G.players.filter(p => !p.dead); G.fights = []; alive.forEach(collectAll);
     if (inf.pve != null || inf.boss != null) alive.forEach(p => G.fights.push({ a: p, b: null, A: teamOf(p), B: pveTeam(inf), seed: Math.floor(G.rng() * 1e9) }));
     else { const P_ = id => G.players.find(p => p.id === id); (G.next || []).forEach(([a, b, gh]) => { const pa = P_(a), pb = P_(b); if (!pa || pa.dead || !pb) return; G.fights.push({ a: pa, b: pb, ghost: !!gh || pb.dead, A: teamOf(pa), B: teamOf(pb), seed: Math.floor(G.rng() * 1e9) }); }); }
     if (!G.multi) G.fights.forEach(f => { if (f.b === G.me && !f.ghost) { [f.a, f.b] = [f.b, f.a]; [f.A, f.B] = [f.B, f.A]; } });
@@ -454,10 +458,10 @@
   }
   const nextFoe = p => { if (!G || !G.next) return null; for (const [a, b, gh] of G.next) { if (a === p.id) return G.players.find(q => q.id === b); if (b === p.id && !gh) return G.players.find(q => q.id === a); } return null; };
   function loot(p, inf, won) {
-    const got = [];
-    if (inf.pve != null) { got.push(pick(COMPK, G.rng)); if (inf.pve === 2) got.push(pick(COMPK, G.rng)); p.gold += 1; }
-    else if (inf.boss != null) { if (won) { got.push("anvil_art", inf.st >= 4 ? "anvil_full" : "anvil_comp"); p.gold += 3; } else got.push("anvil_comp"); }
-    p.items.push(...got); return got;
+    const got = []; let gold = 0;
+    if (inf.pve != null) { got.push(pick(COMPK, G.rng)); if (inf.pve === 2) got.push(pick(COMPK, G.rng)); gold += 1; }
+    else if (inf.boss != null) { if (won) { got.push("anvil_art", inf.st >= 4 ? "anvil_full" : "anvil_comp"); gold += 3; } else got.push("anvil_comp"); }
+    if (p.bot) { p.items.push(...got); p.gold += gold; } else { p.orbs = (p.orbs || []).concat(got.map(id => ({ id })), gold ? [{ g: gold }] : []); } return got;
   }
   function resolveFight(f, S) {
     const inf = G.info, surv = s => S.units.filter(u => u.alive && u.side === s).length, hit = (p, n) => { const d = STDMG[Math.min(inf.st, STDMG.length - 1)] + n; p.hp -= d; p.last = { won: false, dmg: d }; p.streak = p.streak > 0 ? -1 : p.streak - 1; if (p.badges.includes("loser")) p.gold += 2; };
@@ -476,5 +480,5 @@
   }
   function resolveOthers(mine) { G.fights.forEach(f => { if (f === mine) return; const S = simRun(f.A, f.B, f.seed); f.S = S; resolveFight(f, S); }); }
 
-  W.PokeCore = { LORE, LOREK, MYS, LET, CH, SHOP, VAR, CT, CI, pk, maxRk, heroK, ligueCheck, badgeOK, get boss() { return G && G.boss; }, FULLK, openAnvil, carPick, carBot, carTurn, CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
+  W.PokeCore = { AVK, collect, collectAll, LORE, LOREK, MYS, LET, CH, SHOP, VAR, CT, CI, pk, maxRk, heroK, ligueCheck, badgeOK, get boss() { return G && G.boss; }, FULLK, openAnvil, carPick, carBot, carTurn, CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
 })();
