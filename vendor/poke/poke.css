@@ -34,7 +34,7 @@ body.pk-on{overflow:hidden}
 .pk-glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
 .pk-gt,.pk-gr,.pk-gic{background:#ffffff0d;border:1px solid #ffffff1a;border-radius:12px;padding:10px;display:flex;gap:10px;align-items:flex-start}
 .pk-gt p{margin:0 0 3px;font-size:13px}.pk-gt p b{display:inline-block;min-width:16px;color:#ffd84a}.pk-gt small,.pk-gr small,.pk-gic small{display:block;color:#9fb0cc;font-size:12px;margin-top:3px}
-.pk-gt>.pk-ty{font-size:12px;padding:3px 9px;min-width:78px;text-align:center}
+.pk-gt>.pk-ty{font-size:11.5px;padding:3px 8px;width:104px;flex:none;text-align:center;white-space:normal;line-height:1.2;border-radius:10px}
 .pk-gi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.pk-gic{flex-direction:column;align-items:center;text-align:center;gap:2px}
 .pk-mk{opacity:.85;font-size:12px}
 
@@ -130,6 +130,9 @@ body.pk-on{overflow:hidden}
 .pk-dtot{font-size:11px;color:#9fb0cc;margin:5px 0 3px}.pk-dtot b{color:#fff}
 .pk-dr{display:flex;gap:6px;align-items:center;font-size:11.5px;margin-bottom:3px}.pk-dr.ko{opacity:.5}.pk-dr>div{flex:1;min-width:0}.pk-dr span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-dr small{color:#ffd84a}
 .pk-dr em{display:block;height:4px;border-radius:9px;background:#0008;overflow:hidden}.pk-dr u{display:block;height:100%;background:#ff8a5c}.pk-dr em.taken u{background:#6aa8ff}.pk-dr em.healed u{background:#6fe08f}
+.pk-ty.pk-sy2{border-radius:99px}
+.pk-tym{display:inline-block;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:0 5px;border-radius:4px;margin:2px 3px 0 0;color:#dfe6f2;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 22%,transparent);white-space:nowrap}
+.pk-notes{margin-top:6px;font-size:13px;text-align:left}.pk-notes p{margin:2px 0}.pk-notes p.me{color:#9cf07a}.pk-notes p.foe{color:#ff9d9d}
 /* place conseillée */
 .pk-posb{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:5px;color:#1a1200;background:#ffb35c;margin-right:4px;white-space:nowrap}.pk-posb.b{background:#8fc7ff;color:#06203a}
 .pk-card .pk-posb{position:absolute;left:9px;bottom:6px;width:56px;text-align:center;margin:0;border-radius:0 0 8px 8px;padding:1px 0}
