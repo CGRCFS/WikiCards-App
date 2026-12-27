@@ -8,7 +8,10 @@
   // table des types : [super efficace, peu efficace, sans effet]
   const CH = { normal: ["", "rock steel", "ghost"], fire: ["grass ice bug steel", "fire water rock dragon", ""], water: ["fire ground rock", "water grass dragon", ""], electric: ["water flying", "electric grass dragon", "ground"], grass: ["water ground rock", "fire grass poison flying bug dragon steel", ""], ice: ["grass ground flying dragon", "fire water ice steel", ""], fighting: ["normal ice rock dark steel", "poison flying psychic bug fairy", "ghost"], poison: ["grass fairy", "poison ground rock ghost", "steel"], ground: ["fire electric poison rock steel", "grass bug", "flying"], flying: ["grass fighting bug", "electric rock steel", ""], psychic: ["fighting poison", "psychic steel", "dark"], bug: ["grass psychic dark", "fire fighting poison flying ghost steel fairy", ""], rock: ["fire ice flying bug", "fighting ground steel", ""], ghost: ["psychic ghost", "dark", "normal"], dragon: ["dragon", "steel", "fairy"], dark: ["psychic ghost", "fighting dark fairy", ""], steel: ["ice rock fairy", "fire water electric steel", ""], fairy: ["fighting dragon dark", "fire poison steel", ""] };
   const EFF = {}; TYPES.forEach(a => { EFF[a] = {}; const c = CH[a].map(s => s.split(" ")); TYPES.forEach(d => { EFF[a][d] = c[0].includes(d) ? 1 : c[1].includes(d) ? -1 : c[2].includes(d) ? -9 : 0; }); });
-  const effm = (at, dts) => { let e = 0; for (const d of dts) { const v = EFF[at][d]; if (v === -9) return .5; e += v; } return Math.pow(1.25, e); };
+  const THT = SET.types || null;   // thème à types propres : EFF[attaque][jeton du défenseur]
+  if (THT) { Object.assign(TFR, THT.fr); Object.assign(TCOL, THT.col); Object.keys(THT.eff).forEach(a => { EFF[a] = THT.eff[a]; }); }
+  const effm = (at, dts) => { const E = EFF[at]; if (!E) return 1; let e = 0; for (const d of dts || []) { const v = E[d] || 0; if (v === -9) return .5; e += v; } return Math.pow(1.25, e); };
+  const stOf = t => (THT ? (THT.st || {})[t] : t === "ice" ? "gel" : t === "electric" ? "para" : null) || "dodo", psnOf = t => !THT && t === "poison";
 
   // lignées du set, puis variantes liées à une amélioration (jamais en boutique, elles partagent la réserve de leur lignée d'origine)
   const LINES = SET.lines.map((l, k) => Object.assign({ k }, l)), VAR = {};
@@ -40,7 +43,7 @@
   }
   const pct = v => Math.round(v * 100) + " %";
   function mvDesc(mv, type, pw) {
-    const N = c => Array.isArray(pw) ? pw.map(v => Math.round(v * c)).join(" / ") : Math.round(pw * c), p = N(mv[2]), q = pct(mv[2]), x = mv[3], st = type === "ice" ? "gèle" : type === "electric" ? "paralyse" : "endort", dt = type === "poison" ? "empoisonne" : "brûle";
+    const N = c => Array.isArray(pw) ? pw.map(v => Math.round(v * c)).join(" / ") : Math.round(pw * c), p = N(mv[2]), q = pct(mv[2]), x = mv[3], st = ({ gel: "gèle", para: "paralyse", dodo: "endort" })[stOf(type)], dt = psnOf(type) ? "empoisonne" : "brûle";
     return ({ strike: `Inflige ${p} dégâts à sa cible.`, aoe: `Inflige ${p} dégâts à sa cible et aux ennemis voisins.`, nova: `Inflige ${p} dégâts à tous les ennemis autour de lui.`, line: `Rayon : ${p} dégâts à tous les ennemis sur la ligne.`, chain: `Inflige ${p} dégâts, puis rebondit sur ${x} ennemis.`, drain: `Inflige ${p} dégâts et se soigne de ${pct(x)} des dégâts infligés.`, heal: `Rend ${p} PV à l'allié le plus blessé.`, healall: `Rend ${N(mv[2] * .6)} PV à tous les alliés.`, shield: `Gagne un bouclier de ${q} de ses PV max.`, shieldhit: `Inflige ${p} dégâts et gagne un bouclier de ${pct(x)} de ses PV max.`, stun: `Inflige ${p} dégâts et étourdit la cible ${x} s.`, sleep: `Inflige ${p} dégâts à la cible et à ses voisins, et les ${st} ${x} s.`, dot: `Inflige ${p} dégâts à la cible et à ses voisins, et les ${dt} ${x} s.`, dash: `Bondit sur l'ennemi le plus éloigné et lui inflige ${p} dégâts.`, multi: `Frappe ${x} fois, ${p} dégâts par coup.`, buffhit: `Inflige ${p} dégâts et gagne ${pct(x)} d'attaque jusqu'à la fin du combat.`, selfheal: `Récupère ${q} de ses PV max.`, buffall: `Tous les alliés gagnent ${q} d'attaque et de vitesse pendant 5 s.`, metro: `Sa jauge se remplit en 4 s, puis il lance une capacité au hasard : zone, éclairs, rayon, sommeil ou soin (puissance ${p}).` })[mv[1]] || "";
   }
 
@@ -58,6 +61,7 @@
     vgc: ["VGC", "#00897b", [2, 4, 6, 8], [1.2, 1.6, 2, 2.5], (v, i) => `Abri : en passant sous 50 % de PV, un Pokémon VGC bloque tous les dégâts pendant ${v} s (une fois).${i >= 1 ? ` Bluff : sa première attaque étourdit la cible ${[0, 1, 1.5, 2][i]} s.` : ""}${i >= 2 ? ` Vent Arrière : toute l'équipe gagne ${i >= 3 ? 35 : 20} % de vitesse d'attaque pendant 8 s.` : ""}`],
     rattata: ["Rattata Challenge", "#8e6bbf", [2, 4, 6, 8], [15, 35, 60, 100], v => `Chaque Rattata sur le terrain compte. Les Rattata gagnent ${v} % de PV et d'attaque.`]
   };
+  if (SET.lore) Object.keys(LORE).forEach(k => { const o = SET.lore[k]; if (!o) { delete LORE[k]; return; } const d = o.d || []; LORE[k] = [o.n, o.col, o.th || LORE[k][2], o.v || LORE[k][3], (v, i) => String(d[Math.min(i, d.length - 1)] || "").replace(/\{v\}/g, String(v).replace(".", ","))]; });
   const SYN = {}, SYNT = {}, TCNT = {}, LOREK = Object.keys(LORE);
   // classes : une par lignée, elles comptent comme les types
   const CLASSES = {
@@ -98,7 +102,7 @@
     if (x.wild) { const m = MON[x.wild]; u = { wild: true, role: x.boss ? "tank" : "fighter", pw: x.atk * 2.2, boss: !!x.boss, mid: x.wild, name: x.name || m.n, types: m.t, cost: x.boss ? 5 : 1, rk: 1, hpm: x.hp, atk: x.atk, def: x.boss ? 45 : 20, sdf: x.boss ? 45 : 20, as: x.as || .65, r: x.rg || 1, phys: true, mmax: x.boss ? 100 : 0, mv: x.mv || (x.boss ? ["Colère", "nova", 1.5] : null), syn: [], it: [] }; }
     else { const l = LINES[x.l], mid = formId(l, x.rk); u = Object.assign(statOf(l, x.rk), { l: x.l, mid, name: MON[mid].n, types: MON[mid].t, cost: l.c, rk: x.rk, mv: l.mv, cl: l.cl, syn: l.syn || [], sp: l.sp, champ: !!x.champ, it: (x.it || []).slice(), leap: l.role === "assassin", evo: canEvo(x), ref: x }); }
     Object.assign(u, { id: ++UID, side, alive: true, ap: 1, crit: .1, critd: 1.5, vamp: 0, dodge: 0, mana: 0, sh: 0, kos: 0, amp: 1, red: 0, flat: 0, fx: {}, sy: {}, bf: [], next: 0, busy: 0, stun: 0, untarg: 0, burn: 0, burnV: 0, psn: 0, psnN: 0, psnV: 0, iceT: 0, hits: 0, dealt: 0, taken: 0, healed: 0, act: "idle", actT: 0, dir: side ? 0 : 4 });
-    u.atype = (x.wild ? null : LINES[x.l].at) || u.types[0];
+    u.atype = (x.wild ? MON[x.wild].at : LINES[x.l].at || MON[u.mid].at) || u.types[0];
     let dm = 1;
     u.it.forEach(id => { const I = ITEM[id]; if (!I) return; const s = I.st || {}; if (I.fx) u.fx[I.fx] = 1; if (I.fx === "evio" && u.evo) dm = 2; u.hpm += s.hp || 0; u.atk *= 1 + (s.atk || 0) / 100; u.ap += (s.ap || 0) / 100; u.as *= 1 + (s.as || 0) / 100; u.mana += s.mana || 0; u.crit += (s.crit || 0) / 100; u.vamp += (s.vamp || 0) / 100; u.dodge += (s.dodge || 0) / 100; u._d = (u._d || 0) + (s.def || 0); u._s = (u._s || 0) + (s.sdf || 0); });
     u.def += (u._d || 0) * (u.fx.evio ? dm : 1); u.sdf += (u._s || 0) * (u.fx.evio ? dm : 1);
@@ -225,8 +229,8 @@
       else if (k === "shield") { u.sh += u.hpm * mv[2] * u.ap; ev(S, { k: "fx", f: "shield", a: u.id, b: u.id, type: u.atype }); }
       else if (k === "shieldhit") { fxE("hit"); dmg(S, u, t, P, O); u.sh += u.hpm * x * u.ap; ev(S, { k: "fx", f: "shield", a: u.id, b: u.id, type: u.atype }); }
       else if (k === "stun") { fxE("hit"); dmg(S, u, t, P, O); status(S, t, "étourdi", x); }
-      else if (k === "sleep") { fxE("ring", { r: 1.5 }); near(S, F, t.R, t.C, 1).forEach(e => { dmg(S, u, e, P, O); status(S, e, u.atype === "ice" ? "gel" : u.atype === "electric" ? "para" : "dodo", x); }); }
-      else if (k === "dot") { fxE("ring", { r: 1.5 }); const ps = u.atype === "poison"; near(S, F, t.R, t.C, 1).forEach(e => { dmg(S, u, e, P, O); if (!e.alive) return; if (ps) { e.psn = S.t + x; e.psnN = 3; e.psnV = Math.max(e.psnV, 1); e.psnBy = u; } else { e.burn = S.t + x; e.burnV = Math.max(e.burnV, 2); e.burnBy = u; } }); }
+      else if (k === "sleep") { fxE("ring", { r: 1.5 }); near(S, F, t.R, t.C, 1).forEach(e => { dmg(S, u, e, P, O); status(S, e, stOf(u.atype), x); }); }
+      else if (k === "dot") { fxE("ring", { r: 1.5 }); const ps = psnOf(u.atype); near(S, F, t.R, t.C, 1).forEach(e => { dmg(S, u, e, P, O); if (!e.alive) return; if (ps) { e.psn = S.t + x; e.psnN = 3; e.psnV = Math.max(e.psnV, 1); e.psnBy = u; } else { e.burn = S.t + x; e.burnV = Math.max(e.burnV, 2); e.burnBy = u; } }); }
       else if (k === "dash") { const far = F.filter(e => tgtable(S, e)).sort((a, b) => dist(b, u) - dist(a, u))[0] || t, fr = NB[far.R & 1].map(([dr, dc]) => [far.R + dr, far.C + dc]).filter(([r, c]) => inB(r, c) && !S.grid[r + "," + c])[0]; if (fr && dist(far, u) > 1) place(S, u, fr[0], fr[1], true); u.tgt = far; later(S, .25, () => { if (u.alive && far.alive) { ev(S, { k: "fx", f: "hit", a: u.id, b: far.id, type: u.atype }); dmg(S, u, far, P, O); } }); }
       else if (k === "multi") for (let i = 0; i < x; i++) later(S, i * .14, () => { const e = t.alive ? t : foes(S, u).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (u.alive && e) { ev(S, { k: "fx", f: "hit", a: u.id, b: e.id, type: u.atype }); dmg(S, u, e, P, O); } });
       else if (k === "buffhit") { fxE("hit"); dmg(S, u, t, P, O); u.atk *= 1 + x; ev(S, { k: "fx", f: "shield", a: u.id, b: u.id, type: u.atype }); }
@@ -287,7 +291,7 @@
   // ---------- partie ----------
   const ODDS = [[100, 0, 0, 0, 0, 0], [100, 0, 0, 0, 0, 0], [75, 25, 0, 0, 0, 0], [55, 30, 15, 0, 0, 0], [45, 33, 20, 2, 0, 0], [30, 40, 25, 5, 0, 0], [19, 30, 35, 15, 1, 0], [15, 20, 32, 30, 3, 0], [10, 15, 25, 34, 15, 1]];
   const XPN = [2, 2, 6, 10, 20, 36, 56, 80], POOLN = [22, 20, 17, 10, 9, 3], STDMG = [0, 0, 2, 4, 6, 9, 13, 18, 25];
-  const BOTN = ["Sacha", "Ondine", "Pierre", "Régis", "Flora", "Max", "Aurore", "Barbara", "Tcheren", "Bianca", "Iris", "Nikolaï"];
+  const BOTN = SET.bots || ["Sacha", "Ondine", "Pierre", "Régis", "Flora", "Max", "Aurore", "Barbara", "Tcheren", "Bianca", "Iris", "Nikolaï"];
   const BADGE = {
     nugget: ["Pépite", "nugget", "Gagne 12 or tout de suite."], bank: ["Boîte Jetons", "coin-case", "Les intérêts montent jusqu'à 7 or par manche au lieu de 5."],
     xatk: ["Attaque +", "x-attack", "Toute l'équipe : +12 % d'attaque."], xdef: ["Défense +", "x-defense", "Toute l'équipe : +20 Défense et Défense Spé."], xspd: ["Vitesse +", "x-speed", "Toute l'équipe : +12 % de vitesse d'attaque."], xspa: ["Spécial +", "x-sp-atk", "Toute l'équipe : +15 % de puissance de capacité."],
@@ -307,8 +311,10 @@
     rattata: ["Rattata Challenge", "rare-candy", "Ta boutique ne propose plus que des Rattata, en nombre illimité. Chaque Rattata sur le terrain renforce les autres, et ils peuvent monter à 4 et 5 étoiles.", { hero: "rattata", need: 19 }],
     tutetekri: ["Tutétékri", "dusk-stone", "Ton Tutafeh prend sa forme de Galar et évolue en Tutétékri : +25 % de statistiques et un Mur Runique qui le protège.", { hero: "tutetekri", need: 562 }]
   };
-  ["fire-gem", "poison-gem", "dragon-gem", "ghost-gem", "fairy-gem", "normal-gem", "water-gem"].forEach((g, i) => { const k = ["sacha", "rocket", "ligue", "mystere", "film", "centre", "vgc"][i]; BADGE["emb_" + k] = ["Écusson " + LORE[k][0], g, `Compte comme un Pokémon ${LORE[k][0]} de plus sur ton terrain.`]; });
+  ["fire-gem", "poison-gem", "dragon-gem", "ghost-gem", "fairy-gem", "normal-gem", "water-gem"].forEach((g, i) => { const k = ["sacha", "rocket", "ligue", "mystere", "film", "centre", "vgc"][i]; if (!LORE[k]) return; BADGE["emb_" + k] = ["Écusson " + LORE[k][0], g, `Compte comme un Pokémon ${LORE[k][0]} de plus sur ton terrain.`]; });
   ["steel-gem", "rock-gem", "fighting-gem", "dark-gem", "psychic-gem", "grass-gem", "electric-gem", "ice-gem", "flying-gem"].forEach((g, i) => { const k = CLK[i]; BADGE["emb_" + k] = ["Écusson " + CLASSES[k][0], g, `Compte comme un ${CLASSES[k][0]} de plus sur ton terrain.`]; });
+  if (SET.badges) Object.keys(SET.badges).forEach(k => { if (BADGE[k]) BADGE[k][0] = SET.badges[k]; });
+  if (SET.heroes) { Object.keys(BADGE).forEach(k => { if (BADGE[k][3] && BADGE[k][3].hero) delete BADGE[k]; }); SET.heroes.forEach(h => { BADGE[h.key] = [h.n, h.img, h.d, { hero: h.key, need: h.need }]; }); }
   const badgeOK = (p, b) => { const o = BADGE[b][3]; return !o || !o.need || owned(p).some(x => LINES[pk(x.l)].ids[0] === o.need); };
   const BADGER = [3, 10, 16];
   let G = null;
@@ -320,7 +326,7 @@
   const grng = () => { let a = G.rs = G.rs + 0x6D2B79F5 | 0, t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const strip = p => JSON.parse(JSON.stringify(p, (k, v) => k === "evos" || k === "ref" ? undefined : v));
   function save() { return JSON.stringify(G, (k, v) => ["rng", "me", "fights", "info", "evos", "ref"].includes(k) ? undefined : v); }
-  function load(str) { let o; try { o = JSON.parse(str); } catch (_) { return null; } if (!o || o.v !== SAVEV || !o.players || o.multi) return null; G = o; G.rng = grng; G.me = G.players[0]; G.info = roundInfo(G.round); G.phase = "plan"; G.players.forEach(p => { p.evos = []; }); return G; }
+  function load(str) { let o; try { o = JSON.parse(str); } catch (_) { return null; } if (!o || o.v !== SAVEV || !o.players || o.multi) return null; G = o; G.rng = grng; G.me = G.players[0]; G.info = roundInfo(G.round); G.phase = o.phase === "post" ? "post" : "plan"; G.players.forEach(p => { p.evos = []; }); return G; }
   // côté invité en multijoueur : copie locale de la partie, reçue de l'hôte
   function setG(o, cid) { G = o; G.rng = grng; G.rs = (Date.now() ^ (Math.random() * 1e9)) | 0; G.multi = true; G.info = roundInfo(G.round); G.me = G.players.find(p => p.cid === cid) || null; return G; }
   function recount() { SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; }); G.players.forEach(p => { if (p.dead) return; owned(p).forEach(x => { if (!LINES[x.l].multi) G.pool[pk(x.l)] = Math.max(0, G.pool[pk(x.l)] - Math.pow(3, x.rk - 1)); }); if (p.ratt == null) p.shop.forEach(k => { if (k != null) G.pool[k] = Math.max(0, G.pool[k] - 1); }); }); }

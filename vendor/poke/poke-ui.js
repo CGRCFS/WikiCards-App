@@ -3,6 +3,12 @@
   "use strict";
   const W = window, P = W.PokeCore, { LINES, MON, ITEM, TFR, TCOL, BADGE, SYN, SYNT, ROLE, COMPK, RECIPE } = P;
   const base = (document.currentScript && document.currentScript.src || "").replace(/poke-ui\.js.*$/, "");
+  // thème : Pokémon par défaut ; un autre thème fournit son dossier d'images, son titre et ses mots
+  const D = W.POKE_DATA, DIR = D.dir || "", TH = D.key || "", TK = TH ? TH + "_" : "", SC = D.sc || 1, TITLE = D.title || "Poké Arena";
+  const WORDS = (D.words || []).map(([a, b]) => [new RegExp(a, "g"), b]), capf = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const TX = s => { if (!WORDS.length || typeof s !== "string" || !s) return s; for (const [r, b] of WORDS) s = s.replace(r, (m, ...a) => { const off = a[a.length - 2], str = a[a.length - 1], prev = str.slice(0, off).replace(/\s+$/, "").slice(-1); return off === 0 || prev === "" || ".!?".includes(prev) ? capf(b) : b; }); return s; };
+  function txNode(n) { const one = c => { if (c.nodeType === 3) { const v = TX(c.nodeValue); if (v !== c.nodeValue) c.nodeValue = v; } else if (c.nodeType === 1 && c.title) { const v = TX(c.title); if (v !== c.title) c.title = v; } }; one(n); if (n.nodeType === 1) { const w = document.createTreeWalker(n, 5); let c; while ((c = w.nextNode())) one(c); } }
+  const wrapCtx = g => { if (!WORDS.length || g._tx) return g; g._tx = 1; const f = g.fillText.bind(g), k = g.strokeText.bind(g), m = g.measureText.bind(g); g.fillText = (t, ...a) => f(TX(String(t)), ...a); g.strokeText = (t, ...a) => k(TX(String(t)), ...a); g.measureText = t => m(TX(String(t))); return g; };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]);
   const $ = s => root.querySelector(s);
   let API = null, root = null, cv = null, cx = null, G = null, raf = 0;
@@ -12,9 +18,9 @@
 
   // ---------- images ----------
   const IMG = {};
-  const img = src => { let i = IMG[src]; if (!i) { i = IMG[src] = new Image(); i.onload = () => { i.ok = true; }; i.src = base + src; } return i; };
+  const img = src => { let i = IMG[src]; if (!i) { i = IMG[src] = new Image(); i.onload = () => { i.ok = true; }; i.src = base + DIR + src; } return i; };
   const sprite = id => img("sp/" + id + ".png");
-  const itSrc = id => base + "it/" + (id === "magnet" ? "magnet" : ITEM[id].img) + ".png";
+  const itSrc = id => base + DIR + "it/" + (id === "magnet" ? "magnet" : ITEM[id].img) + ".png";
   const portrait = (id, sz) => `<i class="pk-por" style="--p:${MON[id].p};--s:${sz}px"></i>`;
   const chips = ts => ts.map(t => `<b class="pk-ty" style="background:${TCOL[t]}">${TFR[t]}</b>`).join("");
   const roleChip = r => ROLE[r] ? `<b class="pk-role r-${r}" title="${esc(ROLE[r].d)}">${ROLE[r].n}</b>` : "";
@@ -93,14 +99,22 @@
 
   // ---------- dessin des Pokémon ----------
   function frameOf(m, o) { const d = m[3], tot = m._tot || (m._tot = d.reduce((a, b) => a + b, 0)); let tk = o.loop != null ? (o.loop * 60) % tot : Math.min(.999, Math.max(0, o.p || 0)) * tot, f = 0; while (f < d.length - 1 && tk >= d[f]) { tk -= d[f]; f++; } return f; }
+  // dessine une image d'animation, (x, y) étant le point au sol ; rend false tant que la planche n'est pas chargée
+  function blit(g, id, anim, f, dir, x, y, zz) {
+    const M = MON[id], im = sprite(id), m = M.a[anim] || M.a.Idle; if (!im.ok) return false; const fw = m[1], fh = m[2];
+    if (M.d2) { const row = dir >= 3 && dir <= 5 ? 1 : 0, ax = M.c[0], ay = M.c[1]; zz *= SC;
+      if (dir >= 5) { g.save(); g.translate(Math.round(x + ax * zz), Math.round(y - ay * zz)); g.scale(-1, 1); g.drawImage(im, f * fw, m[0] + row * fh, fw, fh, 0, 0, fw * zz, fh * zz); g.restore(); }
+      else g.drawImage(im, f * fw, m[0] + row * fh, fw, fh, Math.round(x - ax * zz), Math.round(y - ay * zz), fw * zz, fh * zz); }
+    else g.drawImage(im, f * fw, m[0] + dir * fh, fw, fh, Math.round(x - fw * zz / 2), Math.round(y - fh * zz / 2 - 5 * zz), fw * zz, fh * zz);
+    return true;
+  }
   function drawMon(id, anim, dir, x, y, z, o) {
-    o = o || {}; const im = sprite(id), a = MON[id].a, m = a[anim] || a.Idle;
+    o = o || {}; const M = MON[id], a = M.a, m = a[anim] || a.Idle;
     if (o.shadow !== false) { cx.fillStyle = "rgba(0,0,0,.28)"; cx.beginPath(); cx.ellipse(x, y + 2 * z, 9 * z * (o.big || 1), 3.6 * z * (o.big || 1), 0, 0, 7); cx.fill(); }
-    if (!im.ok) return;
-    const fw = m[1], fh = m[2], f = frameOf(m, o), zz = z * (o.big || 1), dx = Math.round(x - fw * zz / 2), dy = Math.round(y - fh * zz / 2 - 5 * zz - (o.lift || 0));
+    const f = frameOf(m, o), zz = z * (o.big || 1); let yy = y - (o.lift || 0);
+    if (M.d2 && D.bob && o.loop != null) yy -= (Math.sin(o.loop * (anim === "Walk" ? 10 : 2.6)) * .5 + .5) * (anim === "Walk" ? 1.8 : .9) * zz * SC;
     if (o.alpha != null) cx.globalAlpha = o.alpha;
-    cx.drawImage(im, f * fw, m[0] + dir * fh, fw, fh, dx, dy, fw * zz, fh * zz);
-    if (o.flash) { cx.globalCompositeOperation = "lighter"; cx.globalAlpha = o.flash * (o.alpha == null ? 1 : o.alpha); cx.drawImage(im, f * fw, m[0] + dir * fh, fw, fh, dx, dy, fw * zz, fh * zz); cx.globalCompositeOperation = "source-over"; }
+    if (blit(cx, id, anim, f, dir, x, yy, zz) && o.flash) { cx.globalCompositeOperation = "lighter"; cx.globalAlpha = o.flash * (o.alpha == null ? 1 : o.alpha); blit(cx, id, anim, f, dir, x, yy, zz); cx.globalCompositeOperation = "source-over"; }
     cx.globalAlpha = 1;
   }
   const dirOf = (dx, dy) => (((2 - Math.round(Math.atan2(dy, dx) / (Math.PI / 4))) % 8) + 8) % 8;
@@ -176,12 +190,14 @@
     else if (u.act === "atk" || u.act === "cast") { anim = ranged || u.act === "cast" && ranged ? "Shoot" : "Attack"; o = { p: (t - u.actT) / u.actD, big, lift: q[2] }; }
     else if (u.stun > t) { anim = "Hurt"; o = { p: .6, big }; }
     else if (UI.hit[u.id] != null && t - UI.hit[u.id] < .18) { anim = "Hurt"; o = { p: (t - UI.hit[u.id]) / .18, big }; }
+    // thèmes aux attaques peu animées : l'attaquant au contact s'élance vers sa cible
+    let lx = 0, ly = 0; if (D.lunge && u.alive && u.act === "atk" && !ranged && u.face) { const [fx, fy] = fp(u.face[0], u.face[1]), p = Math.max(0, Math.min(1, (t - u.actT) / u.actD)), k = Math.sin(p * Math.PI) * .3; lx = (fx - x) * k; ly = (fy - y) * k; }
     if (UI.hit[u.id] != null && t - UI.hit[u.id] < .12) o.flash = .7;
     if (!u.alive) { o.alpha = Math.max(0, 1 - (t - fd) / .6); anim = "Hurt"; o.p = .9; o.shadow = false; }
     else if (u.untarg > t) o.alpha = .45;
     if (u.act === "cast" && u.alive) { cx.save(); cx.globalCompositeOperation = "lighter"; const p = Math.min(1, (t - u.actT) / u.actD), g = cx.createRadialGradient(x, y - L.hw * .25, 0, x, y - L.hw * .25, L.hw * .6); g.addColorStop(0, TCOL[u.atype] || "#fff"); g.addColorStop(1, "rgba(0,0,0,0)"); cx.globalAlpha = .75 * (1 - p); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y - L.hw * .25, L.hw * .6, 0, 7); cx.fill(); cx.restore(); }
     if (UI.selU === u.id) { cx.strokeStyle = "#ffe066"; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(x, y + 2 * L.z, 13 * L.z * big, 5.5 * L.z * big, 0, 0, 7); cx.stroke(); }
-    drawMon(u.mid, anim, dir, x, y, L.z, o);
+    drawMon(u.mid, anim, dir, x + lx, y + ly, L.z, o);
     if (!u.alive) return;
     const w = L.hw * .62 * (u.boss ? 1.5 : 1), top = y - L.hw * (u.boss ? .98 : .66) - q[2], tot = u.hpm + u.sh;
     bar(x, top, w, Math.max(4, L.hw * .07), u.hp / tot + u.sh / tot, u.side !== UI.mySide ? "#ff6b6b" : "#4ade80", u.sh / tot);
@@ -209,30 +225,31 @@
 
   // ---------- interface ----------
   function open(api) {
-    API = api || {}; close();
-    root = document.createElement("div"); root.className = "pk"; document.body.appendChild(root); document.body.classList.add("pk-on");
+    close(); API = api || {};
+    root = document.createElement("div"); root.className = "pk" + (TH ? " pk-th-" + TH : ""); root.style.setProperty("--pk-por", `url("${base}${DIR}portraits.png")`); document.body.appendChild(root); document.body.classList.add("pk-on");
+    if (WORDS.length && W.MutationObserver) { UI.mo = new MutationObserver(L => L.forEach(m => { if (m.type === "characterData") txNode(m.target); else m.addedNodes.forEach(txNode); })); UI.mo.observe(root, { childList: true, subtree: true, characterData: true }); }
     W.addEventListener("resize", onResize); W.addEventListener("keydown", onKey); W.addEventListener("pointermove", itMove); W.addEventListener("pointerup", itUp); W.addEventListener("pointercancel", itUp);
     menu();
   }
-  function close() { netLeave(); cancelAnimationFrame(raf); raf = 0; if (UI.ro) { UI.ro.disconnect(); UI.ro = null; } W.removeEventListener("resize", onResize); W.removeEventListener("keydown", onKey); W.removeEventListener("pointermove", itMove); W.removeEventListener("pointerup", itUp); W.removeEventListener("pointercancel", itUp); if (root) root.remove(); root = null; cv = null; G = null; UI.sim = null; document.body.classList.remove("pk-on"); }
+  function close() { const was = !!root; netLeave(); cancelAnimationFrame(raf); raf = 0; if (UI.ro) { UI.ro.disconnect(); UI.ro = null; } if (UI.mo) { UI.mo.disconnect(); UI.mo = null; } W.removeEventListener("resize", onResize); W.removeEventListener("keydown", onKey); W.removeEventListener("pointermove", itMove); W.removeEventListener("pointerup", itUp); W.removeEventListener("pointercancel", itUp); if (root) root.remove(); root = null; cv = null; G = null; UI.sim = null; document.body.classList.remove("pk-on"); if (was && API && API.onClose) { const f = API.onClose; API.onClose = null; f(); } }
   const onResize = () => { if (cv) layout(); };
   function onKey(e) { if (!root || !G || (G.phase !== "plan" && G.phase !== "post") || UI.locked || !$("#pk-round") || $(".pk-modal") || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === " ") { e.preventDefault(); go(); } else if (k === "d") act(() => P.reroll(G.me)); else if (k === "f") act(() => P.buyXp(G.me)); else if (k === "e" && UI.sel) sellSel(); }
   function menu() {
     cancelAnimationFrame(raf); raf = 0; G = null; UI.sim = null; netLeave(); const sv = peekSave();
     root.innerHTML = `<div class="pk-menu"><button class="pk-b ghost pk-quit" data-a="quit">✕ Quitter</button>
-      <div class="pk-logo"><span>POKÉ</span><b>ARENA</b></div><p class="pk-sub">Recrute, fais évoluer, combine les synergies. 8 dresseurs, un seul vainqueur.</p>
-      <div class="pk-parade">${[6, 9, 3, 25, 658, 149, 448, 150].map((id, i) => `<canvas data-id="${id}" width="96" height="96" style="animation-delay:${i * .12}s"></canvas>`).join("")}</div>
+      <div class="pk-logo"><span>${esc((D.logo || ["POKÉ", "ARENA"])[0])}</span><b>${esc((D.logo || ["POKÉ", "ARENA"])[1])}</b></div><p class="pk-sub">Recrute, fais évoluer, combine les synergies. 8 dresseurs, un seul vainqueur.</p>
+      <div class="pk-parade">${(D.parade || [6, 9, 3, 25, 658, 149, 448, 150]).filter(id => MON[id]).map((id, i) => `<canvas data-id="${id}" width="96" height="96" style="animation-delay:${i * .12}s"></canvas>`).join("")}</div>
       ${sv ? `<div class="pk-mrow"><button class="pk-b big" data-a="resume">Reprendre la partie <small>étape ${sv.st}-${sv.k} · ♥ ${sv.hp}</small></button></div>` : ""}
       <div class="pk-mrow"><label>Difficulté <select id="pk-diff"><option value="0.5">Facile</option><option value="1" selected>Normale</option><option value="2">Difficile</option></select></label><button class="pk-b ${sv ? "" : "big"}" data-a="play">Nouvelle partie solo</button><button class="pk-b" data-a="multi" ${API.DB ? "" : "disabled"}>Multijoueur</button></div>
       <div class="pk-mrow"><button class="pk-b" data-a="roles">Rôles</button><button class="pk-b" data-a="types">Synergies et types</button><button class="pk-b" data-a="items">Objets</button><button class="pk-b" data-a="dex">Pokémon du set</button><button class="pk-b" data-a="avatar">Ton Pokémon : ${esc(MON[avGet()].n)}${avGet().slice(-1) === "s" ? " chromatique" : ""}</button><button class="pk-b" data-a="hist">Historique</button><button class="pk-b" data-a="credits">Crédits</button></div>
       <p class="pk-note" style="max-width:660px;margin-inline:auto">Bots : en Facile ils jouent simplement et montent de niveau tard, en Normale ils construisent une équipe autour de synergies, en Difficile ils connaissent en plus les forces du set et observent les terrains adverses. Aucun bonus d'or ni de PV pour eux.</p>
       <p class="pk-note">${esc(P.SET.name)} · version de test réservée aux admins</p></div>`;
-    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "quit") close(); else if (a.a === "play") { if (!sv || confirm("Une partie est en cours. La remplacer par une nouvelle ?")) start(+$("#pk-diff").value); } else if (a.a === "resume") start(0, true); else if (a.a === "multi") multiMenu(); else if (a.a === "hist") history(); else if (a.a === "avatar") avatarMenu(); else guide(a.a); };
+    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "quit") close(); else if (a.a === "play") { if (!sv || confirm(TX("Une partie est en cours. La remplacer par une nouvelle ?"))) start(+$("#pk-diff").value); } else if (a.a === "resume") start(0, true); else if (a.a === "multi") multiMenu(); else if (a.a === "hist") history(); else if (a.a === "avatar") avatarMenu(); else guide(a.a); };
     // petite parade animée
-    const cs = [...root.querySelectorAll(".pk-parade canvas")]; const tick = now => { if (!root || !$(".pk-parade")) return; raf = requestAnimationFrame(tick); cs.forEach(c => { const g = c.getContext("2d"), id = c.dataset.id, im = sprite(id), m = MON[id].a.Walk; g.clearRect(0, 0, 96, 96); if (!im.ok) return; g.imageSmoothingEnabled = false; const f = frameOf(m, { loop: now / 1000 }); g.drawImage(im, f * m[1], m[0], m[1], m[2], 48 - m[1], 52 - m[2], m[1] * 2, m[2] * 2); }); }; raf = requestAnimationFrame(tick);
+    const cs = [...root.querySelectorAll(".pk-parade canvas")]; const tick = now => { if (!root || !$(".pk-parade")) return; raf = requestAnimationFrame(tick); cs.forEach(c => { const g = c.getContext("2d"), id = c.dataset.id, m = MON[id].a.Walk; g.clearRect(0, 0, 96, 96); g.imageSmoothingEnabled = false; blit(g, id, "Walk", frameOf(m, { loop: now / 1000 }), 0, 48, MON[id].d2 ? 84 : 62, 2); }); }; raf = requestAnimationFrame(tick);
   }
   // ---------- le Pokémon du dresseur : il se promène sur le terrain et ramasse le butin ----------
-  const avGet = () => { try { const k = localStorage.getItem("pk_av"); if (k && MON[k]) return k; } catch (_) {} return P.AVK[0]; }, HOME = [-.62, 5.3];
+  const avGet = () => { try { const k = localStorage.getItem("pk_av" + (TH ? "_" + TH : "")); if (k && MON[k]) return k; } catch (_) {} return P.AVK[0]; }, HOME = [-.62, 5.3];
   const avReset = () => { UI.av = { x: HOME[0], y: HOME[1], tx: HOME[0], ty: HOME[1], dir: 0 }; };
   const avPx = (x, y) => [UI.L.ox + x * UI.L.hw, UI.L.oy + y * UI.L.hw];
   function avGo(mx, my) { const L = UI.L, A = UI.av; if (!A || !G.me || G.me.dead) return; A.tx = Math.max(-L.ox / L.hw + .4, Math.min((L.w - L.ox) / L.hw - .4, (mx - L.ox) / L.hw)); A.ty = Math.max(.3, Math.min((L.h - L.oy) / L.hw - .25, (my - L.oy) / L.hw)); }
@@ -248,8 +265,8 @@
   function avatarMenu() {
     cancelAnimationFrame(raf); raf = 0; let cur = avGet(), shiny = cur.slice(-1) === "s";
     const render = () => { root.innerHTML = `<div class="pk-guide"><button class="pk-b ghost" data-a="back">‹ Retour</button><h2>Ton Pokémon</h2><p class="pk-note">Il te représente sur le terrain. En partie, clique sur le terrain pour le déplacer : il ramasse le butin laissé par les Pokémon sauvages et les boss.</p><div class="pk-mrow" style="justify-content:flex-start"><button class="pk-b ${shiny ? "" : "sel"}" data-sh="0">Normal</button><button class="pk-b ${shiny ? "sel" : ""}" data-sh="1">Chromatique</button></div><div class="pk-avs">${P.AVK.map(k => { const key = k + (shiny ? "s" : ""); return MON[key] ? `<button class="pk-avb ${key === cur ? "on" : ""}" data-av="${key}"><canvas data-id="${key}" width="96" height="96"></canvas><small>${esc(MON[key].n)}</small></button>` : ""; }).join("")}</div></div>`; };
-    root.onclick = e => { const t = e.target; if (t.closest("[data-a=back]")) return menu(); const sh = t.closest("[data-sh]"), av = t.closest("[data-av]"); if (sh) { shiny = sh.dataset.sh === "1"; const k = cur.replace(/s$/, "") + (shiny ? "s" : ""); if (MON[k]) cur = k; } else if (av) cur = av.dataset.av; else return; try { localStorage.setItem("pk_av", cur); } catch (_) {} sfx("place"); render(); };
-    const tick = now => { if (!root || !$(".pk-avs")) return; raf = requestAnimationFrame(tick); root.querySelectorAll(".pk-avs canvas").forEach(c => { const g = c.getContext("2d"), id = c.dataset.id, im = sprite(id), m = MON[id].a[c.parentNode.classList.contains("on") ? "Walk" : "Idle"]; g.clearRect(0, 0, 96, 96); if (!im.ok) return; g.imageSmoothingEnabled = false; const f = frameOf(m, { loop: now / 1000 }); g.drawImage(im, f * m[1], m[0], m[1], m[2], 48 - m[1], 54 - m[2], m[1] * 2, m[2] * 2); }); };
+    root.onclick = e => { const t = e.target; if (t.closest("[data-a=back]")) return menu(); const sh = t.closest("[data-sh]"), av = t.closest("[data-av]"); if (sh) { shiny = sh.dataset.sh === "1"; const k = cur.replace(/s$/, "") + (shiny ? "s" : ""); if (MON[k]) cur = k; } else if (av) cur = av.dataset.av; else return; try { localStorage.setItem("pk_av" + (TH ? "_" + TH : ""), cur); } catch (_) {} sfx("place"); render(); };
+    const tick = now => { if (!root || !$(".pk-avs")) return; raf = requestAnimationFrame(tick); root.querySelectorAll(".pk-avs canvas").forEach(c => { const g = c.getContext("2d"), id = c.dataset.id, an = c.parentNode.classList.contains("on") ? "Walk" : "Idle", m = MON[id].a[an]; g.clearRect(0, 0, 96, 96); g.imageSmoothingEnabled = false; blit(g, id, an, frameOf(m, { loop: now / 1000 }), 0, 48, MON[id].d2 ? 84 : 64, 2); }); };
     render(); raf = requestAnimationFrame(tick);
   }
   // ---------- statistiques de la partie en cours ----------
@@ -261,7 +278,7 @@
     return { id: gs.id, set: P.SAVEV, at: Date.now(), mode: G.multi ? "multi" : "solo", diff: G.diff, name: me.name, place: me.place || 1, st: inf.st, k: inf.k, rounds: G.round + 1, w: gs.w, lo: gs.lo, team, traits: Object.keys(tr).filter(k => P.tier(k, tr[k]) >= 0).map(k => [k, tr[k]]), badges: me.badges.slice(), rank: G.players.slice().sort((a, b) => a.place - b.place).map(p => ({ n: p.name, p: p.place, me: p === me })) };
   }
   // ---------- historique (sur l'appareil, et sur le compte quand c'est possible) ----------
-  const HISTK = () => "pk_hist_v1_" + (API.uid || "x");
+  const HISTK = () => "pk_hist_v1_" + TK + (API.uid || "x");
   const histLocal = () => { try { return JSON.parse(localStorage.getItem(HISTK()) || "[]"); } catch (_) { return []; } };
   function histAdd(sum) { const L = histLocal().filter(g => g.id !== sum.id); L.unshift(sum); try { localStorage.setItem(HISTK(), JSON.stringify(L.slice(0, 40))); } catch (_) {} if (API.DB && API.uid) { try { API.DB.from("poke_games").insert({ gid: sum.id, mode: sum.mode, place: sum.place, data: sum }).then(() => {}, () => {}); } catch (_) {} } }
   function histAll(cb) { const loc = histLocal().filter(g => g.set === P.SAVEV); cb(loc, false); if (!API.DB || !API.uid) return; try { API.DB.from("poke_games").select("data").order("at", { ascending: false }).limit(80).then(r => { if (!r || r.error || !r.data) return; const by = {}; r.data.forEach(x => { if (x.data && x.data.id) by[x.data.id] = x.data; }); loc.forEach(g => { if (!by[g.id]) by[g.id] = g; }); cb(Object.values(by).filter(g => g.set === P.SAVEV).sort((a, b) => b.at - a.at), true); }, () => {}); } catch (_) {} }
@@ -291,7 +308,7 @@
   function cine(sum, done) {
     cancelAnimationFrame(raf); const old = root.querySelector(".pk-cine"); if (old) old.remove();
     const box = document.createElement("div"); box.className = "pk-cine"; box.innerHTML = `<canvas></canvas><div class="pk-cbar"><span class="pk-cdots"></span><button class="pk-b small" data-c="next">Suivant ›</button><button class="pk-b small ghost" data-c="skip">Passer</button></div><div class="pk-cend" hidden><button class="pk-b" data-c="replay">Revoir l'animation</button><button class="pk-b big" data-c="close">Continuer</button></div>`; root.appendChild(box);
-    const c = box.querySelector("canvas"), g = c.getContext("2d"), dpr = Math.min(2, W.devicePixelRatio || 1), team = sum.team.filter(x => LINES[x.l]).slice(0, 9), TT = awards(team), fmt = v => Math.round(v).toLocaleString("fr-FR");
+    const c = box.querySelector("canvas"), g = wrapCtx(c.getContext("2d")), dpr = Math.min(2, W.devicePixelRatio || 1), team = sum.team.filter(x => LINES[x.l]).slice(0, 9), TT = awards(team), fmt = v => Math.round(v).toLocaleString("fr-FR");
     const scenes = [{ k: "intro", d: 3 }].concat(team.map((x, i) => ({ k: "mon", d: 4.2 + .5 * Math.min(x.rk, LINES[x.l].ids.length), x, i })).reverse(), [{ k: "end", d: 1e9 }]);
     let si = 0, t0 = performance.now(), Wd = 0, Hd = 0;
     const dots = () => { box.querySelector(".pk-cdots").innerHTML = scenes.map((_, i) => `<i class="${i === si ? "on" : i < si ? "done" : ""}"></i>`).join(""); };
@@ -370,19 +387,20 @@
     list.sort((a, b) => a.y - b.y).forEach(o => o.f());
   }
 
-  const SAVEK = () => "pk_save_v1_" + (API.uid || "x");
-  function saveGame() { if (!G || G.multi || G.phase !== "plan") return; G.gs = UI.gs; try { localStorage.setItem(SAVEK(), P.save()); } catch (_) {} }
+  const SAVEK = () => "pk_save_v1_" + TK + (API.uid || "x");
+  function saveGame() { if (!G || G.multi || UI.sim || (G.phase !== "plan" && G.phase !== "post")) return; G.gs = UI.gs; try { localStorage.setItem(SAVEK(), P.save()); } catch (_) {} }
   function dropSave() { try { localStorage.removeItem(SAVEK()); } catch (_) {} }
-  function peekSave() { try { const o = JSON.parse(localStorage.getItem(SAVEK()) || "null"); if (!o || !o.players || o.v !== ("1:" + P.SET.name + ":" + LINES.length)) return null; const i = P.roundInfo(o.round); return { st: i.st, k: i.k, hp: o.players[0].hp }; } catch (_) { return null; } }
+  function peekSave() { try { const o = JSON.parse(localStorage.getItem(SAVEK()) || "null"); if (!o || !o.players || o.v !== P.SAVEV) return null; const i = P.roundInfo(o.round); return { st: i.st, k: i.k, hp: o.players[0].hp }; } catch (_) { return null; } }
   function guide(k) {
     let h = "";
     if (k === "roles") h = `<h2>Rôles</h2><p class="pk-note">Chaque Pokémon a un rôle, repris de TFT. Le rôle fixe son gabarit (PV, défenses, portée) et sa façon de gagner des PP.</p><div class="pk-glist">${Object.keys(ROLE).map(r => `<div class="pk-gt">${roleChip(r)}<div><p>${esc(ROLE[r].d)}</p><small>${SHOWN.filter(l => l.role === r).map(l => MON[l.ids[l.ids.length - 1]].n).join(", ")}</small></div></div>`).join("")}</div>`;
     else if (k === "types") { const row = t => `<div class="pk-gt">${clChip(t)}<div>${SYNT[t].map((n, i) => `<p><b>${n}</b> ${esc(SYN[t][1](SYN[t][0][i], i))}</p>`).join("")}<small>${SHOWN.filter(l => l.cl === t || (l.syn || []).includes(t)).map(l => MON[l.ids[l.ids.length - 1]].n).join(", ") || "s'obtient par une amélioration"}</small></div></div>`, C = P.CH;
       h = `<h2>Synergies</h2><p class="pk-note">Chaque Pokémon différent sur ton terrain compte une fois pour chacune de ses synergies et pour sa classe.</p><div class="pk-glist">${P.LOREK.map(row).join("")}</div><h2>Classes</h2><div class="pk-glist">${P.CLK.map(row).join("")}</div>
-      <h2>Table des types</h2><p class="pk-note">Les types ne sont plus des synergies : ils décident seulement des dégâts. Un coup super efficace fait 25 % de dégâts en plus, un coup peu efficace 20 % en moins, un coup sans effet 50 % en moins.</p><div class="pk-glist">${P.TYPES.map(t => { const c = C[t].map(x => x ? x.split(" ").map(o => `<b class="pk-tym" style="--c:${TCOL[o]}">${TFR[o]}</b>`).join("") : "–"); return `<div class="pk-gt"><b class="pk-ty" style="background:${TCOL[t]}">${TFR[t]}</b><div><p>Fort contre ${c[0]}</p><p>Faible contre ${c[1]}</p>${C[t][2] ? `<p>Sans effet sur ${c[2]}</p>` : ""}</div></div>`; }).join("")}</div>`; }
+      ${P.SET.types ? `<h2>Types de dégâts</h2><p class="pk-note">${esc(P.SET.types.note || "")}</p><div class="pk-mrow" style="justify-content:flex-start">${P.SET.types.atk.map(t => `<b class="pk-ty" style="background:${TCOL[t]}">${TFR[t]}</b>`).join("")}</div>` : `<h2>Table des types</h2><p class="pk-note">Les types ne sont plus des synergies : ils décident seulement des dégâts. Un coup super efficace fait 25 % de dégâts en plus, un coup peu efficace 20 % en moins, un coup sans effet 50 % en moins.</p><div class="pk-glist">${P.TYPES.map(t => { const c = C[t].map(x => x ? x.split(" ").map(o => `<b class="pk-tym" style="--c:${TCOL[o]}">${TFR[o]}</b>`).join("") : "–"); return `<div class="pk-gt"><b class="pk-ty" style="background:${TCOL[t]}">${TFR[t]}</b><div><p>Fort contre ${c[0]}</p><p>Faible contre ${c[1]}</p>${C[t][2] ? `<p>Sans effet sur ${c[2]}</p>` : ""}</div></div>`; }).join("")}</div>`}`; }
     else if (k === "items") { const C = P.COMPK; h = `<h2>Objets</h2><p class="pk-note">Deux composants donnés au même Pokémon fusionnent en un objet. Un Pokémon porte 3 objets au maximum.</p><div class="pk-gi">${C.map(id => `<div class="pk-gic">${itemImg(id)}<b>${esc(ITEM[id].n)}</b><small>${esc(statTxt(ITEM[id]))}</small></div>`).join("")}</div><h3>Recettes</h3><div class="pk-glist two">${Object.values(ITEM).filter(i => i.mk).map(i => `<div class="pk-gr">${itemImg(i.id)}<div><b>${esc(i.n)}</b> <span class="pk-mk">${itemImg(i.mk[0], "s")}+${itemImg(i.mk[1], "s")}</span><small>${esc(statTxt(i))}</small></div></div>`).join("")}</div><h3>Artefacts (récompenses de boss)</h3><div class="pk-glist two">${P.ARTK.map(id => `<div class="pk-gr">${itemImg(id)}<div><b>${esc(ITEM[id].n)}</b><small>${esc(statTxt(ITEM[id]))}</small></div></div>`).join("")}</div>`; }
     else if (k === "dex") h = `<h2>Pokémon du set</h2><p class="pk-note">Trois exemplaires identiques fusionnent : le Pokémon monte d'un rang et évolue s'il le peut. Les dégâts sont donnés pour les rangs 1, 2 et 3.</p>${P.CT.map(c => `<h3 style="color:${COSTC[c]}">Coût ${c}</h3><div class="pk-glist two">${SHOWN.filter(l => l.c === c).map(l => `<div class="pk-gr">${l.ids.map(i => portrait(i, 40)).join("")}<div><b>${l.ids.map(i => esc(MON[i].n)).join(" → ")}</b><br>${posTag(l)}${roleChip(l.role)}${clChip(l.cl)}${synChips(l)}<br>${tyMini(MON[l.ids[l.ids.length - 1]].t)}<small><b>${esc(l.mv[0])}</b> · ${esc(P.mvDesc(l.mv, MON[l.ids[0]].t[0], [1, 2, 3].map(k => P.statOf(l, k).pw)))}</small></div></div>`).join("")}</div>`).join("")}`;
-    else h = `<h2>Crédits</h2><p>Sprites et portraits : <b>PMD Sprite Collab</b> (sprites.pmdcollab.org), sous licence CC BY-NC 4.0. Auteurs des planches utilisées : ${P.SET && W.POKE_DATA.credits.map(esc).join(", ")}.</p><p>Données et icônes d'objets : <b>PokéAPI</b> (pokeapi.co).</p><p>Pokémon et les noms de Pokémon sont des marques de Nintendo, Creatures Inc. et GAME FREAK inc. Projet de fans privé, non commercial, sans lien avec ces sociétés.</p>`;
+    else if (D.creditsHtml) h = `<h2>Crédits</h2>` + D.creditsHtml.replace("{credits}", (D.credits || []).map(esc).join(", "));
+    else h = `<h2>Crédits</h2><p>Sprites et portraits : <b>PMD Sprite Collab</b> (sprites.pmdcollab.org), sous licence CC BY-NC 4.0. Auteurs des planches utilisées : ${(D.credits || []).map(esc).join(", ")}.</p><p>Données et icônes d'objets : <b>PokéAPI</b> (pokeapi.co).</p><p>Pokémon et les noms de Pokémon sont des marques de Nintendo, Creatures Inc. et GAME FREAK inc. Projet de fans privé, non commercial, sans lien avec ces sociétés.</p>`;
     root.innerHTML = `<div class="pk-guide"><button class="pk-b ghost" data-a="back">‹ Retour</button>${h}</div>`;
     root.onclick = e => { if (e.target.closest("[data-a=back]")) menu(); };
   }
@@ -391,7 +409,11 @@
   function start(diff, resume) {
     if (resume) { let str = null; try { str = localStorage.getItem(SAVEK()); } catch (_) {} G = str && P.load(str); if (!G) { dropSave(); note("Sauvegarde illisible."); return menu(); } UI.diff = G.diff; }
     else { UI.diff = diff; G = P.newGame({ diff, name: API.name || "Toi", av: avGet() }); }
-    UI.gs = (resume && G.gs) || newGs(); enter(); if (!carStart()) showChoice();
+    UI.gs = (resume && G.gs) || newGs(); enter();
+    // reprise : après un combat on revient à la pause d'après-combat ; pendant un combat, il recommence à l'identique
+    if (resume && G.phase === "post") { UI.postAt = Date.now() + 7000; drawAll(); return banner("Partie reprise après ton dernier combat.", "evo", 2200); }
+    if (resume && G.inFight === G.round) { banner("Partie reprise : le combat interrompu recommence.", "vs", 1600); setTimeout(() => { if (root && G && !G.multi && G.phase === "plan" && G.inFight === G.round && !UI.sim) go(); }, 1100); return; }
+    if (!carStart()) showChoice();
   }
   function enter() {
     cancelAnimationFrame(raf); UI.sim = null; UI.mine = null; UI.sel = null; UI.selItem = null; UI.fx = []; UI.txt = []; UI.fade = {}; UI.hit = {}; UI.evo = []; UI.last = 0; avReset(); UI.lastSim = null; UI.dmgFoe = false; UI.scout = null; UI.locked = false; UI.flip = false; UI.mySide = 0; UI.speed = 1;
@@ -400,14 +422,14 @@
       <div class="pk-mid"><aside class="pk-syn" id="pk-syn"></aside><div class="pk-stage"><canvas id="pk-cv"></canvas><div class="pk-scout" id="pk-scout" hidden></div><div class="pk-carbar" id="pk-carbar" hidden></div><div class="pk-carlist" id="pk-carlist" hidden></div><div class="pk-info" id="pk-info" hidden></div><div class="pk-banner" id="pk-banner" hidden></div></div><aside class="pk-pl" id="pk-pl"><div id="pk-pl-list"></div><div class="pk-dmgbox" id="pk-dmg"></div></aside></div>
       <div class="pk-inv" id="pk-inv"></div>
       <div class="pk-bot"><div class="pk-eco" id="pk-eco"></div><div class="pk-shop" id="pk-shop"></div><button class="pk-b go" data-a="go" id="pk-go">Combat !</button></div></div>`;
-    cv = $("#pk-cv"); cx = cv.getContext("2d");
+    cv = $("#pk-cv"); cx = wrapCtx(cv.getContext("2d"));
     root.onclick = onClick; root.onpointerdown = itDown;
     cv.addEventListener("pointerdown", pDown); cv.addEventListener("pointermove", pMove); cv.addEventListener("pointerup", pUp); cv.addEventListener("pointercancel", () => { UI.drag = null; });
     drawAll(); layout(); if (UI.ro) UI.ro.disconnect(); if (W.ResizeObserver) { UI.ro = new ResizeObserver(() => { if (cv) layout(); }); UI.ro.observe(cv.parentNode); }
     raf = requestAnimationFrame(frame);
   }
   const notesHTML = S => S.notes.length ? `<div class="pk-notes">${S.notes.map(n => `<p class="${n.side === UI.mySide ? "me" : "foe"}">${n.side === UI.mySide ? "Ton équipe" : "Adversaire"} · ${esc(n.s)}</p>`).join("")}</div>` : "";
-  function drawAll() { if (!root || !G || !$("#pk-round")) return; if (G.phase === "plan" && !UI.sim && !UI.locked && G.me && !G.me.dead && P.ligueCheck(G.me)) { sfx("star"); banner(`${itemImg("champ")} <b>Badge de Champion</b><br><small>Pose-le sur le Pokémon de ton choix : il devient ton Champion.</small>`, "evo", 4200); } drawTop(); drawSyn(); drawPlayers(); drawInv(); drawEco(); drawShop(); drawInfo(); drawScout(); drawDmg(); if (!G.multi && G.phase === "plan" && !UI.sim) saveGame(); }
+  function drawAll() { if (!root || !G || !$("#pk-round")) return; if (G.phase === "plan" && !UI.sim && !UI.locked && G.me && !G.me.dead && P.ligueCheck(G.me)) { sfx("star"); banner(`${itemImg("champ")} <b>Badge de Champion</b><br><small>Pose-le sur le Pokémon de ton choix : il devient ton Champion.</small>`, "evo", 4200); } drawTop(); drawSyn(); drawPlayers(); drawInv(); drawEco(); drawShop(); drawInfo(); drawScout(); drawDmg(); if (!G.multi && (G.phase === "plan" || G.phase === "post") && !UI.sim) saveGame(); }
   function drawScout() { const el = $("#pk-scout"), p = who(); if (!el) return; if (p === G.me) { el.hidden = true; return; } el.hidden = false; el.innerHTML = `<span>Terrain de <b>${esc(p.name)}</b> · niveau ${p.lvl} · <span class="pk-heart">♥</span> ${Math.max(0, p.hp)}</span><button class="pk-b small" data-a="unscout">Revenir à mon terrain</button>`; }
   const phaseName = () => { const i = G.info; return i.boss != null ? "Boss : " + (P.boss ? MON[P.boss.id].n : "?") : i.pve != null ? "Pokémon sauvages" : "Combat de dresseurs"; };
   function drawTop() {
@@ -429,7 +451,7 @@
   const itList = L => L.length ? `<div class="pk-itl">${L.map(o => `<div>${itemImg(o)}<p><b>${esc(ITEM[o].n)}</b><br>${esc(statTxt(ITEM[o]))}</p></div>`).join("")}</div>` : "";
   function drawInv() {
     const p = G.me, sel = UI.selItem;
-    $("#pk-inv").innerHTML = `<span class="pk-inv-l">Objets</span><button class="pk-it tool ${sel === "magnet" ? "sel" : ""}" data-item="magnet" title="Aimant : récupère les objets d'un Pokémon"><img class="pk-ii" src="${base}it/magnet.png" alt="Aimant" draggable="false"></button>` + (p.items.length ? p.items.map((id, i) => `<button class="pk-it ${sel === i ? "sel" : ""} ${ITEM[id].art ? "art" : ITEM[id].comp ? "comp" : ""}" data-item="${i}" title="${esc(ITEM[id].n)}">${itemImg(id)}</button>`).join("") + (p.items.filter(id => ITEM[id].comp).length >= 2 ? `<small>Glisse un composant sur un autre pour les fusionner.</small>` : "") : `<small>Les Pokémon sauvages et les boss donnent des objets. Glisse-les sur tes Pokémon.</small>`) + `<button class="pk-b small pk-gbtn" data-a="iguide">Recettes</button>` + (sel != null && (sel === "magnet" || p.items[sel]) ? itemTip(sel) : "");
+    $("#pk-inv").innerHTML = `<span class="pk-inv-l">Objets</span><button class="pk-it tool ${sel === "magnet" ? "sel" : ""}" data-item="magnet" title="Aimant : récupère les objets d'un Pokémon"><img class="pk-ii" src="${base}${DIR}it/magnet.png" alt="Aimant" draggable="false"></button>` + (p.items.length ? p.items.map((id, i) => `<button class="pk-it ${sel === i ? "sel" : ""} ${ITEM[id].art ? "art" : ITEM[id].comp ? "comp" : ""}" data-item="${i}" title="${esc(ITEM[id].n)}">${itemImg(id)}</button>`).join("") + (p.items.filter(id => ITEM[id].comp).length >= 2 ? `<small>Glisse un composant sur un autre pour les fusionner.</small>` : "") : `<small>Les Pokémon sauvages et les boss donnent des objets. Glisse-les sur tes Pokémon.</small>`) + `<button class="pk-b small pk-gbtn" data-a="iguide">Recettes</button>` + (sel != null && (sel === "magnet" || p.items[sel]) ? itemTip(sel) : "");
   }
   function itemTip(key) {
     if (key === "magnet") return `<div class="pk-itip"><b>Aimant</b> <em>outil</em><p>Réutilisable à volonté. Glisse-le sur un de tes Pokémon, ou clique l'Aimant puis le Pokémon, pour récupérer tous ses objets.</p><small>Un objet déjà fusionné reste fusionné. Vendre un Pokémon rend aussi ses objets.</small></div>`;
@@ -502,7 +524,7 @@
     else if ((!UI.sim || who() !== G.me) && UI.sel && P.owned(who()).includes(UI.sel)) { const x = UI.sel, l = LINES[x.l], id = P.formId(l, x.rk), s = P.statOf(l, x.rk), nx = P.canEvo(x) ? MON[P.formId(l, x.rk + 1)].n : null; h = `<div class="pk-ih">${portrait(id, 48)}<div><b>${esc(MON[id].n)}</b> <span class="pk-st">${stars(x.rk)}</span><div>${roleChip(l.role)}${clChip(l.cl)}${synChips(l)}${x.champ ? `<b class="pk-ty" style="background:#c9a227">♛ Champion</b>` : ""}<br>${tyMini(MON[id].t)}</div></div><button class="pk-b ghost small" data-a="info-x">✕</button></div><p class="pk-stats">PV <b>${s.hpm}</b> · Att. <b>${Math.round(s.atk)}</b> (${s.phys ? "physique" : "spéciale"}) · Déf. <b>${s.def}</b> · Déf. Spé. <b>${s.sdf}</b> · Vit. <b>${s.as.toFixed(2)}</b> · Portée <b>${s.r}</b></p><p class="pk-mv"><b>${esc(l.mv[0])}</b> <em>${s.mmax} PP</em><br>${esc(P.mvDesc(l.mv, MON[id].t[0], s.pw))}</p><p class="pk-pos ${isBack(l) ? "b" : "f"}">${posTxt(l)}</p><p class="pk-note">${esc(ROLE[l.role].n)} : ${esc(ROLE[l.role].d)}</p>${itList(x.it)}<p class="pk-note">${x.rk >= P.maxRk(l) ? "Rang maximum." : nx ? `3 exemplaires : évolue en <b>${esc(nx)}</b>.` : "3 exemplaires : monte d'un rang (pas d'évolution)."}</p>${who() === G.me && !UI.locked && x.it.length ? `<button class="pk-b small" data-a="unequip">Retirer ses objets</button> ` : ""}${who() === G.me && !UI.locked ? `<button class="pk-b small sell" data-a="sell">Vendre <i class="pk-coin"></i>${P.sellVal(x)}</button>` : ""}`; }
     box.hidden = !h; box.innerHTML = h;
   }
-  const note = s => { if (API.toast) API.toast(s); else { const b = $("#pk-banner"); if (!b) return; b.innerHTML = `<span>${esc(s)}</span>`; b.hidden = false; b.className = "pk-banner note"; clearTimeout(note.t); note.t = setTimeout(() => { b.hidden = true; }, 1800); } };
+  const note = s => { s = TX(s); if (API.toast) API.toast(s); else { const b = $("#pk-banner"); if (!b) return; b.innerHTML = `<span>${esc(s)}</span>`; b.hidden = false; b.className = "pk-banner note"; clearTimeout(note.t); note.t = setTimeout(() => { b.hidden = true; }, 1800); } };
   function evoCheck() { const p = G.me; if ((p.evos || []).length) sfx("star"); (p.evos || []).forEach(e => { UI.evo.push({ x: e.x, t0: performance.now() }); if (e.from !== e.to) banner(`${MON[e.from].n} évolue en <b>${MON[e.to].n}</b> !`, "evo"); else banner(`${MON[e.to].n} passe au rang ${e.x.rk} !`, "evo"); }); p.evos = []; }
   function banner(h, cls, ms) { const b = $("#pk-banner"); if (!b) return; b.innerHTML = `<span>${h}</span>`; b.className = "pk-banner " + (cls || ""); b.hidden = false; clearTimeout(banner.t); banner.t = setTimeout(() => { if (b) b.hidden = true; }, ms || 1900); }
   function act(fn) { if (!G || (G.phase !== "plan" && G.phase !== "post") || UI.sim || UI.locked || who() !== G.me) return; const r = fn(); evoCheck(); drawAll(); return r; }
@@ -513,7 +535,7 @@
     const pop = t.closest(".pk-pop"); if (pop) { const gi = t.closest("[data-gi]"); if (gi) { const I = ITEM[gi.dataset.gi]; pop.querySelectorAll(".pk-gcell.on").forEach(c => c.classList.remove("on")); gi.classList.add("on"); pop.querySelector("#pk-gdet").innerHTML = `${itemImg(I.id, "big")}<div><b>${esc(I.n)}</b><p>${esc(statTxt(I))}</p><small>${itemImg(I.mk[0], "s")} ${esc(ITEM[I.mk[0]].n)} + ${itemImg(I.mk[1], "s")} ${esc(ITEM[I.mk[1]].n)}</small></div>`; } else if (t === pop || t.closest("[data-x]")) pop.remove(); return; }
     const cb = t.closest("[data-car]"); if (cb) { UI.carSel = +cb.dataset.car; drawInfo(); carBar(); return; }
     const dt = t.closest("[data-dtab]"); if (dt) { if (dt.dataset.dtab === "foe") UI.dmgFoe = !UI.dmgFoe; else UI.dmgTab = dt.dataset.dtab; return drawDmg(); }
-    if (a) { if (a.a === "leave") { if (G.phase === "over" || confirm(G.multi ? "Quitter la partie multijoueur ?" : "Quitter ? La partie est sauvegardée, tu pourras la reprendre.")) menu(); } else if (a.a === "unscout") { UI.scout = null; UI.sel = null; drawAll(); } else if (a.a === "pl") $(".pk-game").classList.toggle("pl-open"); else if (a.a === "go") go(); else if (a.a === "xp") { const l0 = G.me.lvl; if (act(() => P.buyXp(G.me))) sfx(G.me.lvl > l0 ? "lvl" : "xp"); } else if (a.a === "roll") { if (act(() => P.reroll(G.me))) sfx("roll"); } else if (a.a === "sell") sellSel(); else if (a.a === "lock") { if (G.me && !G.me.dead) { G.me.lock = !G.me.lock; sfx("place"); drawEco(); note(G.me.lock ? "Boutique verrouillée : tu la retrouveras à la prochaine manche." : "Boutique déverrouillée."); if (!G.multi) saveGame(); } } else if (a.a === "carpick") { if (UI.carSel != null) carChoose(UI.carSel); } else if (a.a === "cine") { const m = $(".pk-modal"); if (m) m.remove(); cine(UI.lastSum, () => endModal()); } else if (a.a === "unequip") { if (UI.sel) useItem("magnet", UI.sel); } else if (a.a === "iguide") itemGuide(); else if (a.a === "mute") { SF.vol = SF.vol ? 0 : 1; try { localStorage.setItem("pk_mute", SF.vol ? "0" : "1"); } catch (_) {} $("#pk-mute").textContent = SF.vol ? "🔊" : "🔇"; sfx("place"); } else if (a.a === "info-x") { UI.sel = null; UI.selU = null; drawInfo(); } else if (a.a === "speed") { UI.speed = UI.speed === 1 ? 2 : UI.speed === 2 ? 4 : 1; $("#pk-speed").textContent = "×" + UI.speed; } else if (a.a === "again") start(UI.diff); else if (a.a === "menu") menu(); return; }
+    if (a) { if (a.a === "leave") { if (G.phase === "over" || confirm(G.multi ? "Quitter la partie multijoueur ?" : "Quitter ? La partie est sauvegardée, tu pourras la reprendre.")) { if (G.multi) netForget(); menu(); } } else if (a.a === "unscout") { UI.scout = null; UI.sel = null; drawAll(); } else if (a.a === "pl") $(".pk-game").classList.toggle("pl-open"); else if (a.a === "go") go(); else if (a.a === "xp") { const l0 = G.me.lvl; if (act(() => P.buyXp(G.me))) sfx(G.me.lvl > l0 ? "lvl" : "xp"); } else if (a.a === "roll") { if (act(() => P.reroll(G.me))) sfx("roll"); } else if (a.a === "sell") sellSel(); else if (a.a === "lock") { if (G.me && !G.me.dead) { G.me.lock = !G.me.lock; sfx("place"); drawEco(); note(G.me.lock ? "Boutique verrouillée : tu la retrouveras à la prochaine manche." : "Boutique déverrouillée."); if (!G.multi) saveGame(); } } else if (a.a === "carpick") { if (UI.carSel != null) carChoose(UI.carSel); } else if (a.a === "cine") { const m = $(".pk-modal"); if (m) m.remove(); cine(UI.lastSum, () => endModal()); } else if (a.a === "unequip") { if (UI.sel) useItem("magnet", UI.sel); } else if (a.a === "iguide") itemGuide(); else if (a.a === "mute") { SF.vol = SF.vol ? 0 : 1; try { localStorage.setItem("pk_mute", SF.vol ? "0" : "1"); } catch (_) {} $("#pk-mute").textContent = SF.vol ? "🔊" : "🔇"; sfx("place"); } else if (a.a === "info-x") { UI.sel = null; UI.selU = null; drawInfo(); } else if (a.a === "speed") { UI.speed = UI.speed === 1 ? 2 : UI.speed === 2 ? 4 : 1; $("#pk-speed").textContent = "×" + UI.speed; } else if (a.a === "again") start(UI.diff); else if (a.a === "menu") menu(); return; }
     const scp = t.closest("[data-scout]"); if (scp) { const p = G.players.find(q => q.id === +scp.dataset.scout); UI.scout = !p || p === G.me || p.dead || UI.scout === p.id ? null : p.id; UI.sel = null; UI.selU = null; UI.selItem = null; $(".pk-game").classList.remove("pl-open"); drawAll(); return; }
     const b = t.closest("[data-buy]"); if (b) { if (UI.locked || who() !== G.me) return; const ok = act(() => P.buy(G.me, +b.dataset.buy)); if (ok) sfx("buy"); if (ok === false) sfx("err"), note(G.me.gold < LINES[G.me.shop[+b.dataset.buy]].c ? "Pas assez d'or." : "Banc et terrain pleins."); return; }
     const it = t.closest("[data-item]"); if (it) { if (UI.locked || Date.now() - (UI.skipClick || 0) < 300) return; const i = it.dataset.item === "magnet" ? "magnet" : +it.dataset.item; if (i !== "magnet" && ITEM[G.me.items[i]] && ITEM[G.me.items[i]].anvil) { if (G.phase === "plan" && !UI.sim && act(() => P.openAnvil(G.me, i))) { sfx("star"); UI.selItem = null; drawInv(); showChoice(); } return; } UI.selItem = UI.selItem === i ? null : i; drawInv(); return; }
@@ -548,7 +570,7 @@
   function showChoice() {
     const old = $(".pk-modal"); if (old) old.remove(); const c = G && G.me.choices[0]; if (!c || UI.sim) return;
     const T = c.k === "anvil" ? [{ comp: "Enclume de composants", full: "Enclume d'objets", art: "Enclume d'artefacts" }[c.kind], "Choisis ce que tu forges."] : { badge: ["Choisis un badge", "Son effet dure toute la partie."], art: ["Butin du boss", "Choisis un artefact."], safari: ["Parc Safari", "Un Pokémon t'est offert, avec l'objet qu'il tient."] }[c.k];
-    const card = (o, i) => c.k === "anvil" ? `<button class="pk-ch" data-pick="${i}">${itemImg(o, "big")}<b>${esc(ITEM[o].n)}</b><small>${esc(statTxt(ITEM[o]))}</small></button>` : c.k === "badge" ? `<button class="pk-ch" data-pick="${i}"><img class="pk-ii big" src="${base}it/${BADGE[o][1]}.png" alt=""><b>${esc(BADGE[o][0])}</b><small>${esc(BADGE[o][2])}</small></button>` : c.k === "art" ? `<button class="pk-ch" data-pick="${i}">${itemImg(o, "big")}<b>${esc(ITEM[o].n)}</b><small>${esc(statTxt(ITEM[o]))}</small></button>` : `<button class="pk-ch" data-pick="${i}" style="--c:${COSTC[LINES[o.l].c]}">${portrait(LINES[o.l].ids[0], 64)}<b>${esc(MON[LINES[o.l].ids[0]].n)}</b><span>${synChips(LINES[o.l])}${clChip(LINES[o.l].cl)}</span><small>tient ${itemImg(o.it, "s")} ${esc(ITEM[o.it].n)}</small></button>`;
+    const card = (o, i) => c.k === "anvil" ? `<button class="pk-ch" data-pick="${i}">${itemImg(o, "big")}<b>${esc(ITEM[o].n)}</b><small>${esc(statTxt(ITEM[o]))}</small></button>` : c.k === "badge" ? `<button class="pk-ch" data-pick="${i}"><img class="pk-ii big" src="${base}${DIR}it/${BADGE[o][1]}.png" alt=""><b>${esc(BADGE[o][0])}</b><small>${esc(BADGE[o][2])}</small></button>` : c.k === "art" ? `<button class="pk-ch" data-pick="${i}">${itemImg(o, "big")}<b>${esc(ITEM[o].n)}</b><small>${esc(statTxt(ITEM[o]))}</small></button>` : `<button class="pk-ch" data-pick="${i}" style="--c:${COSTC[LINES[o.l].c]}">${portrait(LINES[o.l].ids[0], 64)}<b>${esc(MON[LINES[o.l].ids[0]].n)}</b><span>${synChips(LINES[o.l])}${clChip(LINES[o.l].cl)}</span><small>tient ${itemImg(o.it, "s")} ${esc(ITEM[o.it].n)}</small></button>`;
     const m = document.createElement("div"); m.className = "pk-modal"; m.innerHTML = `<div class="pk-mbox"><h2>${T[0]}</h2><p>${T[1]}</p><div class="pk-chs">${c.opts.map(card).join("")}</div></div>`; root.appendChild(m);
   }
   function pickChoice(i) { P.choose(G.me, i); evoCheck(); drawAll(); showChoice(); }
@@ -558,12 +580,12 @@
     if (!G || G.phase !== "plan" || UI.sim) return;
     if (G.multi) return netReady();
     if ($(".pk-modal")) return;
-    if (UI.car) return; P.fillBoard(G.me); snapTeam(); sfx("go"); UI.sel = null; UI.selItem = null; UI.drag = null; UI.scout = null; const mine = P.prepareFights(); P.resolveOthers(mine);
+    if (UI.car) return; P.fillBoard(G.me); G.inFight = G.round; saveGame(); snapTeam(); sfx("go"); UI.sel = null; UI.selItem = null; UI.drag = null; UI.scout = null; const mine = P.prepareFights(); P.resolveOthers(mine);
     UI.mine = mine; UI.flip = false; UI.mySide = 0; UI.fx = []; UI.txt = []; UI.fade = {}; UI.hit = {}; UI.selU = null; UI.acc = 0; UI.overAt = 0; UI.sim = P.simInit(mine.A, mine.B, mine.seed, true); drawAll();
     banner((mine.b ? `Combat contre <b>${esc(mine.b.name)}</b>` : `<b>${esc(phaseName())}</b>`) + notesHTML(UI.sim), "vs", UI.sim.notes.length ? 3000 : 1300);
   }
   function endFight() {
-    const S = UI.sim, f = UI.mine, me = G.me; P.resolveFight(f, S); tally(S, 0, S.win === 0); UI.lastSim = S; UI.lastSide = UI.mySide; UI.sim = null; UI.mine = null; UI.selU = null;
+    const S = UI.sim, f = UI.mine, me = G.me; G.inFight = null; P.resolveFight(f, S); tally(S, 0, S.win === 0); UI.lastSim = S; UI.lastSide = UI.mySide; UI.sim = null; UI.mine = null; UI.selU = null;
     if (me.hp <= 0 || G.players.filter(p => !p.dead && p.hp > 0).length <= 1) { G.phase = "post"; return nextRound(); }
     G.phase = "post"; UI.postAt = Date.now() + 7000; resBanner(me); drawAll();
   }
@@ -572,7 +594,7 @@
     evoCheck(); drawAll(); if (!carStart()) showChoice();
   }
   function over() {
-    if (!G.multi) dropSave(); UI.sim = null; UI.car = null; UI.locked = true; drawAll(); carBar();
+    if (!G.multi) dropSave(); else netForget(); UI.sim = null; UI.car = null; UI.locked = true; drawAll(); carBar();
     if (UI.gs && !UI.gs.done) { UI.gs.done = true; UI.lastSum = mkSum(); histAdd(UI.lastSum); return cine(UI.lastSum, () => endModal()); }
     endModal();
   }
@@ -584,17 +606,21 @@
 
   // ---------- multijoueur : l'hôte fait tourner la partie, les autres reçoivent l'état à chaque manche ----------
   const send = o => { if (NET.ch) NET.ch.send({ type: "broadcast", event: "m", payload: o }); };
+  const NETK = () => "pk_net_" + TK + (API.uid || "x");
+  const netMemo = () => { try { const o = JSON.parse(localStorage.getItem(NETK()) || "null"); return o && o.code && Date.now() - o.at < 3 * 3600e3 ? o : null; } catch (_) { return null; } };
+  const netRemember = () => { if (NET.host || !NET.code) return; try { localStorage.setItem(NETK(), JSON.stringify({ code: NET.code, cid: NET.cid, at: Date.now() })); } catch (_) {} };
+  const netForget = () => { NET.back = false; try { localStorage.removeItem(NETK()); } catch (_) {} };
   function netLeave() { clearTimeout(NET.tm); if (NET.ch && API && API.DB) { try { NET.ch.untrack(); API.DB.removeChannel(NET.ch); } catch (_) {} } NET.ch = null; NET.on = false; NET.started = false; NET.host = false; NET.members = {}; NET.got = {}; }
   function multiMenu() {
-    cancelAnimationFrame(raf); raf = 0;
-    root.innerHTML = `<div class="pk-menu"><button class="pk-b ghost pk-quit" data-a="back">‹ Retour</button><h2>Multijoueur</h2><p class="pk-sub">Jusqu'à 8 joueurs. Les places libres sont prises par des bots.</p>
+    cancelAnimationFrame(raf); raf = 0; const mem = netMemo();
+    root.innerHTML = `<div class="pk-menu"><button class="pk-b ghost pk-quit" data-a="back">‹ Retour</button><h2>Multijoueur</h2>${mem ? `<div class="pk-mrow"><button class="pk-b big" data-a="net-back">Revenir dans la partie ${esc(mem.code)}</button></div><p class="pk-note">Tu avais quitté cette partie : un bot tient ta place en attendant.</p>` : ""}<p class="pk-sub">Jusqu'à 8 joueurs. Les places libres sont prises par des bots.</p>
       <div class="pk-mrow"><button class="pk-b big" data-a="net-create">Créer un salon</button></div>
       <div class="pk-mrow"><input id="pk-code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false"><button class="pk-b" data-a="net-join">Rejoindre</button></div></div>`;
-    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "back") menu(); else if (a.a === "net-create") { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ"; netJoin(Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join(""), true); } else if (a.a === "net-join") { const c = $("#pk-code").value.trim().toUpperCase(); if (c.length === 4) netJoin(c, false); else note("Le code fait 4 lettres."); } };
+    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "back") menu(); else if (a.a === "net-back" && mem) { NET.cid = mem.cid; NET.back = true; netJoin(mem.code, false); } else if (a.a === "net-create") { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ"; netJoin(Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join(""), true); } else if (a.a === "net-join") { const c = $("#pk-code").value.trim().toUpperCase(); if (c.length === 4) netJoin(c, false); else note("Le code fait 4 lettres."); } };
   }
   function netJoin(code, host) {
     netLeave(); NET.code = code; NET.host = host; NET.on = true; NET.t0 = Date.now(); NET.at = Date.now();
-    const ch = NET.ch = API.DB.channel("poke-" + code, { config: { broadcast: { self: false }, presence: { key: NET.cid } } });
+    const ch = NET.ch = API.DB.channel("poke-" + TK + code, { config: { broadcast: { self: false }, presence: { key: NET.cid } } });
     ch.on("presence", { event: "sync" }, () => { const st = ch.presenceState(); NET.members = {}; Object.keys(st).forEach(k => { NET.members[k] = st[k][0]; }); netSync(); });
     ch.on("broadcast", { event: "m" }, e => { try { onMsg(e.payload); } catch (err) { console.error(err); } });
     ch.subscribe(s => { if (s === "SUBSCRIBED") ch.track({ name: API.name || "Joueur", host, started: false, at: NET.at, av: avGet() }); else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") note("Connexion au salon impossible."); });
@@ -605,16 +631,17 @@
     cancelAnimationFrame(raf); raf = 0; const M = memList(), hostId = M.find(k => NET.members[k].host), late = Date.now() - NET.t0 > 3500;
     root.innerHTML = `<div class="pk-menu pk-lobby"><button class="pk-b ghost pk-quit" data-a="back">‹ Quitter le salon</button><h2>Salon multijoueur</h2><p class="pk-sub">Code du salon</p><div class="pk-code">${esc(NET.code)}</div>
       <div class="pk-mem">${M.map(k => `<div class="${k === NET.cid ? "me" : ""}">${esc(NET.members[k].name)}${NET.members[k].host ? " <em>hôte</em>" : ""}</div>`).join("") || `<p class="pk-note">Connexion…</p>`}</div>
-      ${NET.host ? `<p class="pk-note">Donne ce code aux autres joueurs, puis lance la partie quand tout le monde est là.</p><div class="pk-mrow"><label>Bots <select id="pk-diff"><option value="0.5" ${UI.diff === .5 ? "selected" : ""}>Faciles</option><option value="1" ${UI.diff === 1 ? "selected" : ""}>Normaux</option><option value="2" ${UI.diff === 2 ? "selected" : ""}>Difficiles</option></select></label><button class="pk-b big" data-a="net-start" ${M.length ? "" : "disabled"}>Lancer la partie (${Math.min(8, M.length)} joueur${M.length > 1 ? "s" : ""})</button></div>` : hostId ? `<p class="pk-note">${NET.members[hostId].started ? "Cette partie a déjà commencé." : "En attente du lancement par l'hôte…"}</p>` : `<p class="pk-note">${late ? "Aucun salon ouvert avec ce code." : "Recherche du salon…"}</p>`}</div>`;
-    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "back") { netLeave(); multiMenu(); } else if (a.a === "net-start") hostStart(); };
+      ${NET.host ? `<p class="pk-note">Donne ce code aux autres joueurs, puis lance la partie quand tout le monde est là.</p><div class="pk-mrow"><label>Bots <select id="pk-diff"><option value="0.5" ${UI.diff === .5 ? "selected" : ""}>Faciles</option><option value="1" ${UI.diff === 1 ? "selected" : ""}>Normaux</option><option value="2" ${UI.diff === 2 ? "selected" : ""}>Difficiles</option></select></label><button class="pk-b big" data-a="net-start" ${M.length ? "" : "disabled"}>Lancer la partie (${Math.min(8, M.length)} joueur${M.length > 1 ? "s" : ""})</button></div>` : hostId ? `<p class="pk-note">${NET.members[hostId].started ? (NET.back ? "Reconnexion : tu reprends ta place dans un instant, au plus tard à la prochaine manche." : "Cette partie a déjà commencé.") : "En attente du lancement par l'hôte…"}</p>` : `<p class="pk-note">${late ? "Aucun salon ouvert avec ce code." : "Recherche du salon…"}</p>`}</div>`;
+    root.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return; if (a.a === "back") { netLeave(); NET.back = false; multiMenu(); } else if (a.a === "net-start") hostStart(); };
     const d = $("#pk-diff"); if (d) d.onchange = () => { UI.diff = +d.value; };
   }
   function netSync() {
     if (!root || !NET.on) return;
     if ($(".pk-lobby")) return lobby();
     if (!G || !G.multi || G.phase === "over") return;
-    if (NET.host) { let ch = false; G.players.forEach(p => { if (!p.bot && p.cid && p.cid !== NET.cid && !NET.members[p.cid]) { p.bot = true; ch = true; if (!p.dead) note(`${p.name} a quitté la partie : un bot prend sa place.`); } }); if (ch) { drawPlayers(); if (G.phase === "plan") hostCheck(); } }
-    else if (NET.seenHost && !memList().some(k => NET.members[k].host)) { note("L'hôte a quitté la partie."); menu(); }
+    if (NET.host) { let ch = false; G.players.forEach(p => { if (!p.bot && p.cid && p.cid !== NET.cid && !NET.members[p.cid]) { p.bot = true; p.left = true; ch = true; if (!p.dead) note(`${p.name} a quitté la partie : un bot prend sa place.`); } });
+      G.players.forEach(p => { if (p.left && p.cid && NET.members[p.cid]) { p.left = false; p.bot = false; ch = true; note(`${p.name} est de retour.`); if (G.phase === "plan" && !(G.car && !G.car.done)) send({ t: "round", to: p.cid, g: JSON.parse(P.save()), plan: Math.max(8, Math.round(((NET.planEnd || 0) - Date.now()) / 1000)) }); } }); if (ch) { drawPlayers(); if (G.phase === "plan") hostCheck(); } }
+    else if (NET.seenHost && !memList().some(k => NET.members[k].host)) { note("L'hôte a quitté la partie."); netForget(); menu(); }
     if (memList().some(k => NET.members[k].host)) NET.seenHost = true;
   }
   function hostStart() {
@@ -624,7 +651,7 @@
   }
   function hostRound() {
     if (G.car && !G.car.done) return carStep();
-    const plan = G.info.st === 1 ? 30 : 40; NET.got = {}; NET.lockR = -1;
+    const plan = G.info.st === 1 ? 30 : 40; NET.got = {}; NET.lockR = -1; NET.planEnd = Date.now() + plan * 1000;
     const msg = { t: "round", g: JSON.parse(P.save()), plan }; send(msg); clientRound(msg, true);
     clearTimeout(NET.tm); NET.tm = setTimeout(hostLock, plan * 1000 + 3000);
   }
@@ -647,13 +674,13 @@
     if (!m || !NET.on) return;
     if (NET.host) { if (m.t === "carpick" && G && G.car && !G.car.done) { const p = P.carTurn(); if (p && p.cid === m.cid && G.car.opts[m.i] && G.car.opts[m.i].by == null) { clearTimeout(UI.carTm); P.carPick(p.id, m.i); carStep(); } return; }
       if (m.t === "state" && G && G.phase === "plan" && m.r === G.round) { const p = G.players.find(q => q.cid === m.cid); if (p && !p.dead && !p.bot) { P.applyState(p, m.p); NET.got[m.cid] = 1; hostCheck(); } } return; }
-    if (m.t === "round") { if (m.g.players.some(p => p.cid === NET.cid)) clientRound(m, false); }
+    if (m.t === "round") { if (m.to && m.to !== NET.cid) return; if (m.g.players.some(p => p.cid === NET.cid)) clientRound(m, false); }
     else if (m.t === "car") { if (!G || !G.multi) return; const turn0 = UI.car ? UI.car.turn : -1; UI.car = m.car; if (m.car.turn !== turn0) { UI.carDl = Date.now() + 15000; if (turn0 >= 0) sfx("place"); } if (UI.carSel != null && m.car.opts[UI.carSel] && m.car.opts[UI.carSel].by != null) UI.carSel = null; carBar(); drawInfo(); }
     else if (m.t === "fight") { if (G && G.multi && m.r === G.round) clientFight(m, false); }
     else if (m.t === "over") { if (!G || !G.multi) return; if (UI.sim && UI.mine && !UI.mine.spect) { const l = (m.g.players.find(p => p.cid === NET.cid) || {}).last; tally(UI.sim, UI.mySide, l ? !!l.won : null); } G = P.setG(m.g, NET.cid); G.phase = "over"; over(); }
   }
   function clientRound(msg, isHost) {
-    if (!isHost) { const first = !G || !G.multi || !$("#pk-round"); if (UI.sim && UI.mine && !UI.mine.spect && msg.g.players.some(p => p.cid === NET.cid)) { const l = (msg.g.players.find(p => p.cid === NET.cid) || {}).last; tally(UI.sim, UI.mySide, l ? !!l.won : null); } G = P.setG(msg.g, NET.cid); G.phase = "plan"; if (first) { UI.gs = newGs(); enter(); } }
+    if (!isHost) { const first = !G || !G.multi || !$("#pk-round"); if (UI.sim && UI.mine && !UI.mine.spect && msg.g.players.some(p => p.cid === NET.cid)) { const l = (msg.g.players.find(p => p.cid === NET.cid) || {}).last; tally(UI.sim, UI.mySide, l ? !!l.won : null); } G = P.setG(msg.g, NET.cid); G.phase = "plan"; NET.seenHost = true; NET.back = false; netRemember(); if (first) { UI.gs = newGs(); enter(); } }
     UI.car = null; UI.carSel = null; carBar();
     const old = $(".pk-modal"); if (old) old.remove();
     if (UI.sim) { UI.lastSim = UI.sim; UI.lastSide = UI.mySide; } UI.sim = null; UI.mine = null; UI.sel = null; UI.selU = null; UI.selItem = null; UI.drag = null; UI.flip = false; UI.mySide = 0; UI.deadline = Date.now() + msg.plan * 1000; const me = G.me; UI.locked = !!me.dead;

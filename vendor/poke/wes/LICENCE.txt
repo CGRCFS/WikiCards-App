@@ -1,0 +1,9 @@
+Wesnoth Arena : images dérivées de The Battle for Wesnoth (https://www.wesnoth.org, https://github.com/wesnoth/wesnoth).
+
+Les sprites d'unités, portraits et icônes de ce dossier (sp/, it/, portraits.png) sont des œuvres du projet
+Battle for Wesnoth et de ses artistes. Ils sont distribués sous licence GNU GPL v2 ou ultérieure ; les contributions
+graphiques récentes du projet sont sous Creative Commons BY-SA 4.0 (voir https://wiki.wesnoth.org/Wesnoth:Copyrights).
+
+Modifications apportées ici : recoloration des zones « couleur d'équipe », recadrage, assemblage en planches,
+réduction des icônes, teinte des écussons. Ces fichiers modifiés restent sous les mêmes licences.
+Fabrication : poke/wes/build.py dans le dépôt de Wiki Cards. Artistes crédités : voir l'écran Crédits du jeu.

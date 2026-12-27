@@ -4,7 +4,7 @@ body.pk-on{overflow:hidden}
 .pk *{box-sizing:border-box}
 .pk button{font:inherit;color:inherit;cursor:pointer}
 .pk-por,.pk-ii{image-rendering:pixelated;display:inline-block;flex:none;background-repeat:no-repeat;border-radius:6px}
-.pk-por{width:var(--s);height:var(--s);background-image:url(portraits.png);background-size:auto var(--s);background-position:calc(var(--p,0)*var(--s)*-1) 0}.pk-por.none{background:#ffffff14}
+.pk-por{width:var(--s);height:var(--s);background-image:var(--pk-por,url(portraits.png));background-size:auto var(--s);background-position:calc(var(--p,0)*var(--s)*-1) 0}.pk-por.none{background:#ffffff14}
 .pk-ii{width:32px;height:32px;border-radius:0;object-fit:contain}.pk-ii.s{width:20px;height:20px;vertical-align:middle}.pk-ii.big{width:60px;height:60px}
 .pk-ty{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#fff;padding:1px 6px;border-radius:99px;margin-right:3px;text-shadow:0 1px 1px #0006;white-space:nowrap}
 .pk-role{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:1px 6px;border-radius:5px;margin-right:4px;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;white-space:nowrap}
