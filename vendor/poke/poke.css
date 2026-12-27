@@ -193,3 +193,6 @@ body.pk-on{overflow:hidden}
  .pk-b.go{flex:1;padding:6px 14px;box-shadow:0 2px 0 #a36b00}.pk-lvl small{display:none}.pk-bot{gap:5px;padding:5px 6px 6px}
  .pk-syn{min-height:38px;padding:3px 6px}
 }
+.pk-sets span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.pk-sets .pk-b.on{background:#ffd84a;color:#1a1300;border-color:#ffd84a;cursor:default}
+@media(max-width:600px){.pk-menu{padding-top:62px;gap:10px}.pk-parade canvas{width:72px;height:72px}}
