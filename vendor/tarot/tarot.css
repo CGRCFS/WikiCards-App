@@ -14,7 +14,7 @@
 @keyframes trt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* choix du type de tirage, puis du thème */
-.trt-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:640px;margin:16px auto 0}
+.trt-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:780px;margin:16px auto 0}
 .trt-mode{display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;padding:11px 10px;border-radius:14px;border:1px solid rgba(217,180,91,.3);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
 .trt-mode b{font-size:.98rem}
 .trt-mode small{color:#bdb3d9;font-size:.8rem;line-height:1.3}
@@ -64,6 +64,9 @@
 .trt .card{pointer-events:none;cursor:inherit}
 .trt .card .fav{display:none}
 .trt .nsfw-tag{pointer-events:auto}
+/* tirage simplifié : la lame comme une vraie carte de tarot, plus étroite, l'image seule */
+.is-simple .trt-lame{aspect-ratio:7/12}
+.trt-plain{display:block;width:100%;aspect-ratio:7/12;border-radius:6%;background:#efe6cf center/cover no-repeat;border:1px solid rgba(217,180,91,.7);box-shadow:0 6px 18px rgba(0,0,0,.5)}
 /* la carte du pack, glissée sur le bas de la lame */
 .trt-dock{width:80%;align-self:flex-end;aspect-ratio:5/7;margin-top:-46%;position:relative;z-index:1;border-radius:7%;border:1.5px dashed rgba(217,180,91,.45);background:rgba(13,10,28,.72);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mist);font-size:.72rem;line-height:1.25;transform:rotate(3deg);transition:border-color .15s,background .15s}
 .trt-slot:nth-child(even) .trt-dock{transform:rotate(-2.5deg);align-self:flex-start}
@@ -120,7 +123,10 @@
 
 @media (max-width:640px){
   .trt-themes{grid-template-columns:repeat(2,1fr)}
-  .trt-mode small{font-size:.74rem}
+  .trt-modes{gap:6px}
+  .trt-mode{padding:9px 5px}
+  .trt-mode b{font-size:.84rem}
+  .trt-mode small{font-size:.68rem}
   .trt-table{--w:27vw}
   .trt-slots{gap:14px 8px;padding:12px 6px 14px}
   .trt-hand{gap:6px}

@@ -1,7 +1,8 @@
 /* Tarot de Wiki Cards.
    On choisit un thème (ou on écrit sa question), 5 lames sont tirées face cachée (les 78 cartes de la catégorie « tarot »),
    on ouvre un vrai pack de sa réserve, on pose une carte du pack sur chaque lame, puis les lames se retournent et Claude
-   écrit la lecture. En tirage classique, pas de pack : on retourne les lames et elles parlent seules.
+   écrit la lecture. En tirage classique, pas de pack : on retourne les lames et elles parlent seules. En tirage simplifié,
+   pas de pack non plus, seulement les 22 arcanes majeurs, montrés comme de vraies cartes de tarot (l'image seule).
    Tout se décide sur le serveur (supabase/202_tarot.sql) : ce fichier ne fait qu'afficher. */
 (function (W) {
   "use strict";
@@ -15,6 +16,10 @@
   // texte de la lecture : seulement du gras, de l'italique et des paragraphes (un titre en gras seul sur sa ligne reste collé à son paragraphe)
   const md = t => esc(t).replace(/(\*\*[^*\n]+\*\*)[ \t]*\n{2,}/g, "$1\n").split(/\n{2,}/).map(p => `<p>${p.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\*([^*]+)\*/g, "<i>$1</i>").replace(/\n/g, "<br>")}</p>`).join("");
   const card = (id, shiny) => { const c = C.byId.get(id); return c ? C.cardHTML(c, !!shiny) : `<div class="trt-miss">?</div>`; };
+  // tirage simplifié : la lame est montrée comme une vraie carte de tarot, l'image seule, sans le cadre Wiki Cards
+  const plain = id => { const c = C.byId.get(id); return c && c.img ? `<span class="trt-plain" role="img" aria-label="${esc(c.name)}" style="background-image:url('${String(c.img).replace(/['\\\n]/g, "")}')"></span>` : card(id); };
+  const face = (d, id) => d.simple ? plain(id) : card(id);
+  const MODES = ["pack", "classic", "simple"];
   const nameOf = id => { const c = C.byId.get(id); return c ? c.name : "Carte"; };
   const lameName = id => nameOf(id).replace(/^[0IVXL]+ · /, "");
   const packOf = (d, id) => (d.pack || []).find(p => p.id === id) || {};
@@ -34,24 +39,23 @@
   /* ---------- Choix du thème ---------- */
   function menu() {
     S.step = "menu"; S.d = null; RUN++; histBtn();
-    const n = S.st.packs | 0, cl = !!S.classic, off = !cl && n < 1;
+    const n = S.st.packs | 0, m = S.mode, cl = m !== "pack", off = !cl && n < 1;
+    const MB = [["pack", "🎴 Avec un pack", "Tu ouvres un pack et tu poses une carte sur chaque lame"], ["classic", "🌙 Classique", "Les 78 lames du tarot, sans pack"], ["simple", "⭐ Simplifié", "Les 22 arcanes majeurs seulement, sans pack"]];
     body(`<div class="trt-menu">
-      <div class="trt-modes" role="group" aria-label="Type de tirage">
-        <button type="button" class="trt-mode" data-a="mode" data-m="0" aria-pressed="${!cl}"><b>🎴 Avec un pack</b><small>Tu ouvres un pack et tu poses une carte sur chaque lame</small></button>
-        <button type="button" class="trt-mode" data-a="mode" data-m="1" aria-pressed="${cl}"><b>🌙 Tirage classique</b><small>Les cinq lames seules, sans pack</small></button>
-      </div>
-      <p class="trt-lead">${cl ? "Choisis ce que tu veux demander aux cartes. Cinq lames sont tirées face cachée, puis tu les retournes : elles parlent seules, comme dans un tirage de tarot classique."
+      <div class="trt-modes" role="group" aria-label="Type de tirage">${MB.map(([k, t, d]) => `<button type="button" class="trt-mode" data-a="mode" data-m="${k}" aria-pressed="${m === k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
+      <p class="trt-lead">${m === "simple" ? "Choisis ce que tu veux demander aux cartes. Cinq lames sont tirées face cachée parmi les 22 arcanes majeurs, les grandes figures du tarot (le Fou, la Lune, le Soleil…), puis tu les retournes."
+        : cl ? "Choisis ce que tu veux demander aux cartes. Cinq lames sont tirées face cachée, puis tu les retournes : elles parlent seules, comme dans un tirage de tarot classique."
         : "Choisis ce que tu veux demander aux cartes. Cinq lames sont tirées face cachée, tu ouvres un pack, puis tu poses une carte sur chaque lame : elle ajoutera sa nuance au message."}</p>
       <div class="trt-themes">${S.st.themes.map(t => `<button type="button" class="trt-th${t.k === "libre" && S.ask ? " on" : ""}" data-a="${t.k === "libre" ? "ask" : "theme"}" data-k="${esc(t.k)}"${off ? " disabled" : ""}><span class="trt-thi">${esc(t.ic)}</span><b>${esc(t.n)}</b><small>${esc(t.d || "")}</small></button>`).join("")}</div>
       ${S.ask && !off ? `<form class="trt-ask"><label for="trt-q">Ta question, ou le sujet que tu veux éclairer</label><div><input id="trt-q" type="text" maxlength="140" autocomplete="off" placeholder="Ex. : Dois-je accepter ce nouveau poste ?" value="${esc(S.q || "")}"><button type="submit" class="btn">Tirer les cartes</button></div></form>` : ""}
-      <p class="trt-note">${cl ? "Tirage classique : aucun pack n'est ouvert, ta réserve ne bouge pas."
-        : off ? "Il te faut au moins un pack en réserve pour ce tirage. En attendant, le tirage classique se fait sans pack."
+      <p class="trt-note">${cl ? "Aucun pack n'est ouvert pour ce tirage, ta réserve ne bouge pas."
+        : off ? "Il te faut au moins un pack en réserve pour ce tirage. En attendant, les tirages classique et simplifié se font sans pack."
         : `Ce tirage ouvre un vrai pack de ta réserve (${n} en réserve) : ses 5 cartes rejoignent ta collection.`}</p>
       <p class="trt-note">Le tarot est un jeu. Les lames gardent leur sens traditionnel, mais ce qu'elles racontent n'est ni une prédiction ni un conseil médical ou financier.</p>
     </div>`);
     if (S.ask && !off) { const q = $("#trt-q"); if (q) { q.focus(); q.addEventListener("input", () => { S.q = q.value; }); } }
   }
-  function setMode(m) { S.classic = !!m; try { localStorage.setItem("wc-trt-mode", m ? "1" : "0"); } catch (_) {} menu(); }
+  function setMode(m) { S.mode = MODES.includes(m) ? m : "pack"; try { localStorage.setItem("wc-trt-mode", String(MODES.indexOf(S.mode))); } catch (_) {} menu(); }
 
   /* ---------- La table : 5 positions, la main, les boutons ---------- */
   function slotHTML(i) {
@@ -59,7 +63,7 @@
     return `<div class="trt-slot${S.step === "place" ? " can" : ""}" data-i="${i}">
       <div class="trt-pos"><i>${i + 1}</i>${esc(pos[0])}</div>
       <button type="button" class="trt-lame${up ? " is-up" : ""}${up && lame && lame.r ? " is-rev" : ""}" data-a="lame" data-i="${i}" aria-label="${up && lame ? esc(nameOf(lame.c)) + (lame.r ? ", renversée" : "") : "Lame face cachée, position " + esc(pos[0])}">
-        <span class="trt-bk">${BACK}</span><span class="trt-ft">${up && lame ? `<span class="trt-rv">${card(lame.c)}</span>` : ""}</span>
+        <span class="trt-bk">${BACK}</span><span class="trt-ft">${up && lame ? `<span class="trt-rv">${face(d, lame.c)}</span>` : ""}</span>
       </button>
       ${d.classic ? "" : `<div class="trt-dock${wid ? " has" : ""}" data-a="dock" data-i="${i}">${wid ? card(wid, packOf(d, wid).shiny) : `<span>${S.step === "place" ? "Pose une carte ici" : ""}</span>`}</div>`}
       <div class="trt-cap">${up && lame ? capHTML(lame) : ""}</div>
@@ -71,7 +75,7 @@
     const tip = S.step === "deal" ? (d.classic ? "Cinq lames t'attendent, face cachée. Retourne-les quand tu es prêt." : "Cinq lames t'attendent, face cachée. Ouvre ton pack pour savoir qui les accompagnera.")
       : S.step === "place" ? "Pose chaque carte sur une lame : touche une carte, puis l'emplacement de ton choix."
       : S.hist ? `Tirage du ${day(d.at)}` : SEE(d);
-    body(`<div class="trt-table step-${S.step}${d.classic ? " is-classic" : ""}">
+    body(`<div class="trt-table step-${S.step}${d.classic ? " is-classic" : ""}${d.simple ? " is-simple" : ""}">
       <div class="trt-head"><b>${esc(d.theme.ic)} ${esc(d.theme.n)}</b>${d.question ? `<p class="trt-q">« ${esc(d.question)} »</p>` : ""}<p class="trt-tip">${esc(tip)}</p></div>
       <div class="trt-slots">${[0, 1, 2, 3, 4].map(slotHTML).join("")}</div>
       ${S.step === "place" ? `<div class="trt-hand">${hand.map(p => `<button type="button" class="trt-hc${S.sel === p.id ? " sel" : ""}" data-a="pick" data-id="${esc(p.id)}">${card(p.id, p.shiny)}${p.new ? `<i class="trt-new">nouvelle</i>` : ""}<small>${esc(nameOf(p.id))}</small></button>`).join("") || `<p class="trt-tip">Toutes les cartes sont posées. Tu peux encore en reprendre une en la touchant.</p>`}</div>` : ""}
@@ -88,7 +92,7 @@
   /* ---------- Déroulé ---------- */
   async function start(k, q) {
     if (S.busy) return; S.busy = 1;
-    try { S.d = await rpc("tarot_start", { p_theme: k, p_classic: !!S.classic, p_question: q || null }); S.ask = 0; S.q = ""; S.step = "deal"; S.place = [null, null, null, null, null]; S.sel = null; S.shown = 0; S.hist = 0; histBtn(); table(); sfx("swipe"); }
+    try { S.d = await rpc("tarot_start", { p_theme: k, p_classic: S.mode !== "pack", p_question: q || null, p_simple: S.mode === "simple" }); S.ask = 0; S.q = ""; S.step = "deal"; S.place = [null, null, null, null, null]; S.sel = null; S.shown = 0; S.hist = 0; histBtn(); table(); sfx("swipe"); }
     catch (e) { fail(e); }
     S.busy = 0;
   }
@@ -142,7 +146,7 @@
       if (run !== RUN) return;
       const el = $(`.trt-lame[data-i="${i}"]`), l = d.cards[i]; if (!el) return;
       el.classList.add("flip-a"); sfx(i === 4 ? "epic" : "swipe"); await wait(260); if (run !== RUN) return;
-      $(".trt-ft", el).innerHTML = `<span class="trt-rv">${card(l.c)}</span>`; el.classList.add("is-up"); el.classList.remove("flip-a"); S.shown = i + 1;
+      $(".trt-ft", el).innerHTML = `<span class="trt-rv">${face(d, l.c)}</span>`; el.classList.add("is-up"); el.classList.remove("flip-a"); S.shown = i + 1;
       el.setAttribute("aria-label", nameOf(l.c) + (l.r ? ", renversée" : ""));
       $(".trt-cap", el.parentNode).innerHTML = capHTML(l); if (C.fit) C.fit(el);
       await wait(320); if (l.r) { el.classList.add("is-rev"); await wait(450); }
@@ -173,7 +177,7 @@
     let L = []; try { L = await rpc("tarot_mine"); } catch (e) { fail(e); }
     S.list = L || [];
     body(`<div class="trt-menu"><div class="trt-acts"><button type="button" class="btn ghost" data-a="menu">← Retour</button></div>
-      ${S.list.length ? `<div class="trt-hl">${S.list.map((d, i) => `<button type="button" class="trt-hi" data-a="see" data-n="${i}"><span class="trt-thi">${esc(d.theme.ic)}</span><span><b>${esc(d.theme.n)}${d.classic ? ` <i>classique</i>` : ""}</b>${d.question ? `<small>« ${esc(d.question)} »</small>` : ""}<small>${esc(day(d.at))} · ${d.cards.map(l => esc(lameName(l.c))).join(", ")}</small></span></button>`).join("")}</div>` : `<p class="trt-note">Tu n'as pas encore de tirage.</p>`}</div>`);
+      ${S.list.length ? `<div class="trt-hl">${S.list.map((d, i) => `<button type="button" class="trt-hi" data-a="see" data-n="${i}"><span class="trt-thi">${esc(d.theme.ic)}</span><span><b>${esc(d.theme.n)}${d.simple ? ` <i>simplifié</i>` : d.classic ? ` <i>classique</i>` : ""}</b>${d.question ? `<small>« ${esc(d.question)} »</small>` : ""}<small>${esc(day(d.at))} · ${d.cards.map(l => esc(lameName(l.c))).join(", ")}</small></span></button>`).join("")}</div>` : `<p class="trt-note">Tu n'as pas encore de tirage.</p>`}</div>`);
   }
   function see(n) { const d = S.list && S.list[n]; if (!d) return; RUN++; S.d = d; S.step = "reveal"; S.hist = 1; S.shown = 5; S.place = d.ord ? d.ord.slice() : NONE(); histBtn(); table(); $("#trt-read").classList.add("in"); }
 
@@ -190,7 +194,7 @@
     if (a === "hist") return hist();
     if (a === "see") return see(+b.dataset.n);
     if (a === "theme") return start(b.dataset.k);
-    if (a === "mode") return setMode(+b.dataset.m);
+    if (a === "mode") return setMode(b.dataset.m);
     if (a === "ask") { S.ask = !S.ask; return menu(); }
     if (a === "flipc") return flipc();
     if (a === "pack") return openPack();
@@ -203,14 +207,14 @@
       if (S.step !== "reveal") return;
       if (e.target.closest(".nsfw-tag")) return;
       const d = S.d, l = d.cards && d.cards[i];
-      if (a === "lame" && l && S.shown > i) return zoom(`<span class="trt-rv${l.r ? " rev" : ""}">${card(l.c)}</span>`, `<b>${esc(nameOf(l.c))}${l.r ? " · renversée" : ""}</b><p><i>${esc(d.theme.pos[i][0])}</i></p><p><u>À l'endroit</u> ${esc(l.up)}</p><p><u>Renversée</u> ${esc(l.rev)}</p>`);
+      if (a === "lame" && l && S.shown > i) return zoom(`<span class="trt-rv${l.r ? " rev" : ""}">${face(d, l.c)}</span>`, `<b>${esc(nameOf(l.c))}${l.r ? " · renversée" : ""}</b><p><i>${esc(d.theme.pos[i][0])}</i></p><p><u>À l'endroit</u> ${esc(l.up)}</p><p><u>Renversée</u> ${esc(l.rev)}</p>`);
       if (a === "dock" && S.place[i]) return zoom(card(S.place[i], packOf(d, S.place[i]).shiny), `<b>${esc(nameOf(S.place[i]))}</b><p><i>posée sur ${esc(l && S.shown > i ? lameName(l.c) : "une lame")}</i></p>`);
     }
   }
   async function refresh() { try { const st = await rpc("tarot_state"); if (st && st.ok) S.st = st; } catch (_) {} }
 
   async function open(ctx) {
-    if (o) return; C = ctx; S = { st: null, d: null, step: "menu", place: [], sel: null, shown: 0, hist: 0, busy: 0, ask: 0, q: "", classic: false }; try { S.classic = localStorage.getItem("wc-trt-mode") === "1"; } catch (_) {} shell();
+    if (o) return; C = ctx; S = { st: null, d: null, step: "menu", place: [], sel: null, shown: 0, hist: 0, busy: 0, ask: 0, q: "", mode: "pack" }; try { S.mode = MODES[+localStorage.getItem("wc-trt-mode")] || "pack"; } catch (_) {} shell();
     try {
       const st = await rpc("tarot_state");
       if (!st || !st.ok) { C.toast("Le tarot n'est pas encore ouvert."); return close(); }
