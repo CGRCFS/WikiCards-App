@@ -75,12 +75,109 @@
     fanfare: ["Fanfare", "#d9a400", [2, 3, 4], [2, 3, 5], v => `Crescendo : toutes les 3 s, toute l'équipe gagne ${v} % de vitesse d'attaque (8 fois au plus).`],
     mitose: ["Mitose", "#3f9fb0", [2, 4, 6, 8], [10, 25, 45, 70], v => `Chaque Nucléos sur le terrain compte. Les Nucléos gagnent ${v} % de PV et d'attaque.`]
   });
+  // ---------- set 3 (rules = 3) : règles façon TFT récent. Synergies toutes nouvelles, unités à débloquer, améliorations par paliers ----------
+  const R3 = SET.rules === 3, LVREQ = R3 ? { legende: 9 } : {}, frn = v => String(v).replace(".", ",");
+  Object.assign(LORE, {
+    fossile: ["Fossiles", "#b08d57", [2, 4, 6], [4, 7, 12], v => `Pouvoir Antique : chaque capacité lancée par un Fossile donne ${v} % de dégâts et ${frn(v / 2)} % de vitesse d'attaque à tous tes Fossiles jusqu'à la fin du combat (8 fois au plus).`],
+    glouton: ["Gloutons", "#d9822b", [2, 4, 6], [10, 18, 28], v => `Festin : quand un Glouton met un ennemi K.O., il le dévore. Il récupère 20 % de ses PV et gagne ${v} % de PV max et d'attaque jusqu'à la fin du combat.`],
+    recif: ["Récif", "#2a9fd6", [3, 5, 7, 9], [14, 22, 30, 40], v => `Banc : un Pokémon du Récif subit ${v} % de dégâts en moins tant qu'un autre Pokémon du Récif se trouve sur une case voisine.`],
+    brasier: ["Brasier", "#e0452a", [2, 4, 6, 8], [3, 6, 9, 13], v => `Braises : chaque coup d'un Brasier pose une braise sur sa cible. À 4 braises, elles explosent : ${v} % des PV max de la cible, pour elle et les ennemis voisins.`],
+    jungle: ["Jungle", "#3f9b4b", [2, 4, 6], [1, 2, 3], (v, i) => `Vampigraine : au début du combat, ${v > 1 ? v + " ennemis reçoivent" : "un ennemi reçoit"} une graine. Pendant 12 s, elle lui retire ${frn([1.5, 2.5, 3.5][i])} % de ses PV max par seconde et les rend à ton Pokémon le plus blessé. Si son porteur tombe avant, la graine saute sur un autre ennemi.`],
+    hante: ["Hantés", "#6a5aa8", [2, 4, 6], [1.5, 3, 4.5], v => `Dernier souffle : mis K.O., un Hanté reste debout ${frn(v)} s de plus, insensible aux dégâts, avant de disparaître.`],
+    machine: ["Chantier", "#7d8b99", [2, 4, 6], [12, 20, 30], v => `Blindage : les Pokémon du Chantier ont un bouclier de ${v} % de leurs PV max, reconstruit toutes les 6 s.`],
+    sorcier: ["Sorcellerie", "#b04fb8", [2, 3, 4, 5], [18, 28, 40, 55], v => `Maléfice : un ennemi touché par la capacité d'un Sorcier subit ${v} % de dégâts en plus, de toutes les sources, pendant 6 s.`],
+    horde: ["Horde", "#a8894a", [3, 5, 7], [4, 6, 8], v => `L'union fait la force : chaque membre de la Horde sur le terrain donne ${v} % de PV et d'attaque à tous les membres.`],
+    dormeur: ["Dormeurs", "#7f8fc9", [2, 4], [20, 50], v => `Sieste : les Dormeurs passent les 3 premières secondes endormis et intouchables, en récupérant leurs PV. Ils se réveillent avec leurs PP pleins et ${v} % de dégâts en plus.`],
+    glacier: ["Glaciaire", "#5fc3dc", [2, 4, 6], [8, 12, 18], v => `Givre : chaque coup d'un Glaciaire ralentit la cible de ${v} % (3 fois au plus). Au quatrième coup, elle gèle 1,5 s.`],
+    voltage: ["Voltage", "#e6b800", [2, 4, 6], [60, 100, 200], v => `Dynamo : toutes les 3 capacités lancées par ton équipe, la foudre frappe 2 ennemis au hasard pour ${v} % de la puissance du lanceur.`],
+    legende: ["Légendes", "#d4af37", [1, 2, 3, 4], [15, 30, 50, 80], v => `Actif seulement au niveau 9. Les Légendes gagnent ${v} % de PV, d'attaque et de puissance, et toute l'équipe inflige ${frn(v / 5)} % de dégâts en plus.`]
+  });
+  const CLASSES3 = {
+    rempart: ["Rempart", "#4f7fb8", [2, 4, 6], [15, 28, 45], v => `Épines : les Remparts gagnent ${v} Déf. et Déf. Spé. et renvoient ${v} % des dégâts des attaques de base qu'ils encaissent.`],
+    briseur: ["Briseur", "#c0562f", [2, 4, 6], [5, 8, 12], v => `Brise-garde : chaque attaque d'un Briseur retire ${v} Déf. et Déf. Spé. à sa cible (5 fois au plus).`],
+    chasseur: ["Chasseur", "#8a3f5c", [2, 3, 4], [40, 70, 110], v => `Embuscade : le premier coup d'un Chasseur sur chaque ennemi est critique et inflige ${v} % de dégâts en plus.`],
+    artilleur: ["Artilleur", "#2f9e6b", [2, 4, 6], [45, 75, 120], v => `Obus : toutes les 3 attaques, un Artilleur tire un obus qui inflige ${v} % de son attaque à la cible et aux ennemis voisins.`],
+    arcaniste: ["Arcaniste", "#7a55d1", [2, 4, 6], [25, 40, 75], v => `Écho : après sa capacité, un Arcaniste la relance une seconde fois à ${v} % de sa puissance.`],
+    soigneur: ["Soigneur", "#d1699c", [2, 3, 4], [3, 5, 7], v => `Aura : chaque seconde, les alliés sur une case voisine d'un Soigneur récupèrent ${frn(v)} % de leurs PV max.`],
+    duelliste: ["Duelliste", "#c9a227", [2, 4], [30, 60], v => `Solitaire : sans allié sur une case voisine, un Duelliste gagne ${v} % de vitesse d'attaque et ${v / 3} % de vol de vie.`],
+    mastodonte: ["Mastodonte", "#8d6e4c", [2, 4], [15, 25], (v, i) => `Les Mastodontes gagnent ${v} % de PV max, et leurs attaques infligent ${frn([1.5, 2.5][i])} % de leurs PV max en dégâts supplémentaires.`]
+  };
+  // améliorations du set 3 : [nom, icône, texte, { t: palier 1 argent, 2 or, 3 prisme }]
+  const AUG3 = {
+    a_gold1: ["Tirelire", "nugget", "Gagne 10 or tout de suite.", { t: 1 }],
+    ball: ["Poké Ball", "poke-ball", "Une relance gratuite de la boutique à chaque manche.", { t: 1 }],
+    tm: ["Capsule Technique", "tm-normal", "Gagne 2 composants au hasard.", { t: 1 }],
+    candy: ["Poussière d'Étoile", "star-piece", "Gagne 10 points d'expérience tout de suite.", { t: 1 }],
+    a_first: ["Première ligne", "protective-pads", "Tes Pokémon du premier rang gagnent 18 % de PV. Ceux du dernier rang gagnent 15 % d'attaque et de puissance.", { t: 1 }],
+    a_sitrus: ["Panier de baies", "oran-berry", "Chaque allié récupère 25 % de ses PV en passant sous 40 % (une fois par combat).", { t: 1 }],
+    a_thrill: ["Soif de victoire", "shell-bell", "Chaque K.O. rend 20 % de ses PV max à celui qui l'inflige.", { t: 1 }],
+    a_bench: ["Banc de touche", "poke-doll", "Chaque Pokémon sur ton banc donne 2 % d'attaque et de puissance à ton équipe.", { t: 1 }],
+    a_item1: ["Bien équipés", "soothe-bell", "Tes Pokémon qui portent au moins un objet gagnent 150 PV et 10 % de vitesse d'attaque.", { t: 1 }],
+    a_noitem: ["Mains libres", "everstone", "Tes Pokémon sans objet gagnent 25 % de PV, 15 % d'attaque et de puissance.", { t: 1 }],
+    a_spoils: ["Prime de match", "luxury-ball", "+2 or à chaque victoire contre un dresseur, +1 or à chaque défaite.", { t: 1 }],
+    a_unl1: ["Passe-droit", "old-rod", "Débloque tout de suite une unité verrouillée de coût 3 ou moins, au hasard.", { t: 1 }],
+    a_speed: ["Départ canon", "quick-claw", "Toute l'équipe gagne 35 % de vitesse d'attaque pendant les 6 premières secondes.", { t: 1 }],
+    a_mana: ["Petit creux", "leppa-berry", "Toute l'équipe commence le combat avec 20 PP.", { t: 1 }],
+    a_star: ["Vedette", "star-sweet", "Ton Pokémon qui a le plus d'étoiles (le plus cher en cas d'égalité) gagne 25 % de PV, 20 % d'attaque et de puissance.", { t: 1 }],
+    a_low: ["Dos au mur", "focus-band", "Tant que tu as moins de 50 PV de joueur, ton équipe inflige 18 % de dégâts en plus.", { t: 1 }],
+    a_crit: ["Œil de lynx", "scope-lens", "Toute l'équipe : +15 % de coups critiques, qui font 20 % de dégâts en plus.", { t: 1 }],
+    a_wall: ["Mur de fer", "iron", "Toute l'équipe commence avec un bouclier de 20 % de ses PV max.", { t: 1 }],
+    a_plume: ["Poids plume", "pretty-wing", "Tes Pokémon de coût 1 et 2 gagnent 20 % de PV et 30 % de vitesse d'attaque.", { t: 1 }],
+    a_range: ["Longue portée", "zoom-lens", "Tes Pokémon qui attaquent à distance gagnent 1 case de portée et 10 % de dégâts.", { t: 1 }],
+    a_gold2: ["Maxi Pépite", "big-nugget", "Gagne 22 or tout de suite.", { t: 2 }],
+    a_hedge: ["Compte épargne", "coin-case", "Gagne 8 or. Tes intérêts montent jusqu'à 8 or par manche au lieu de 5.", { t: 2 }],
+    a_trade2: ["Marché ouvert", "great-ball", "2 relances gratuites de la boutique à chaque manche.", { t: 2 }],
+    a_ticket: ["Ticket d'or", "gold-bottle-cap", "Chaque relance payée a 40 % de chances d'être remboursée.", { t: 2 }],
+    a_lvl: ["Grand bond", "exp-candy-l", "Gagne 16 points d'expérience tout de suite, puis 2 de plus à chaque manche.", { t: 2 }],
+    forge: ["Forge", "metal-coat", "Reçois une Enclume d'objets : 1 objet complet parmi 4.", { t: 2 }],
+    relic: ["Trésor", "relic-gold", "Reçois une Enclume d'artefacts : 1 artefact parmi 3.", { t: 2 }],
+    a_comp: ["Caisse de composants", "tm-steel", "Gagne 3 composants au hasard.", { t: 2 }],
+    a_pandora: ["Boîte de Pandore", "odd-keystone", "Au début de chaque manche, les Pokémon de ton banc se changent en d'autres Pokémon du même coût.", { t: 2 }],
+    a_twin: ["Jumeaux", "destiny-knot", "Si tu alignes exactement 2 exemplaires du même Pokémon, tous deux gagnent 30 % de PV, d'attaque et de puissance.", { t: 2 }],
+    a_trait: ["Polyvalents", "prism-scale", "Chaque synergie active donne 4 % de dégâts et 3 % de PV à toute ton équipe.", { t: 2 }],
+    a_none: ["Électrons libres", "smoke-ball", "Tes Pokémon dont aucune synergie n'est active gagnent 45 % de PV et 45 % de vitesse d'attaque.", { t: 2 }],
+    a_ascend: ["Ascension", "sun-stone", "Après 12 s de combat, ton équipe inflige 45 % de dégâts en plus.", { t: 2 }],
+    a_burnall: ["Terre brûlée", "charcoal", "Au début du combat, tous les ennemis brûlent 8 s : 1,5 % de leurs PV max par seconde et 40 % de soins en moins.", { t: 2 }],
+    a_stun: ["Effet de surprise", "bright-powder", "Au début du combat, tous les ennemis sont étourdis 1,2 s.", { t: 2 }],
+    a_second: ["Second souffle", "revival-herb", "À 10 s de combat, chaque allié récupère 40 % de ses PV manquants.", { t: 2 }],
+    a_vamp: ["Soif", "big-root", "Toute l'équipe se soigne de 12 % des dégâts qu'elle inflige.", { t: 2 }],
+    a_carry: ["Chef de file", "kings-rock", "Ton Pokémon le plus cher gagne 40 % de PV, d'attaque et de puissance.", { t: 2 }],
+    a_item2: ["Suréquipés", "macho-brace", "Chaque objet complet donne en plus 8 % de PV et d'attaque à son porteur.", { t: 2 }],
+    a_battery: ["Batterie", "cell-battery", "Après chaque capacité, tes Pokémon récupèrent 25 PP.", { t: 2 }],
+    a_guard: ["Garde rapprochée", "protector", "Au début du combat, chaque Tank donne à ses voisins un bouclier de 25 % de ses propres PV max.", { t: 2 }],
+    a_dupe: ["Clonage", "quick-powder", "Reçois un exemplaire de ton Pokémon le plus cher.", { t: 2 }],
+    a_unl2: ["Passe-partout", "good-rod", "Débloque tout de suite 2 unités verrouillées de coût 4 ou moins, au hasard.", { t: 2 }],
+    revive: ["Rappel", "revive", "Le premier allié mis K.O. à chaque combat revient avec 40 % de ses PV.", { t: 2 }],
+    a_exile: ["Avant-poste", "eject-button", "Un allié sans voisin au début du combat commence avec un bouclier de 35 % de ses PV max.", { t: 2 }],
+    a_patient: ["Patience", "lagging-tail", "Chaque manche passée sans relancer la boutique rapporte 3 or.", { t: 2 }],
+    a_gold3: ["Trésor enfoui", "relic-crown", "Gagne 45 or tout de suite.", { t: 3 }],
+    macho: ["Nouvelle recrue", "macho-brace", "Une place de plus sur le terrain.", { t: 3 }],
+    a_lvlup: ["Montée en grade", "exp-candy-xl", "Gagne un niveau tout de suite, puis 4 points d'expérience de plus à chaque manche.", { t: 3 }],
+    a_radiant: ["Salle des trésors", "relic-statue", "Reçois 2 Enclumes d'artefacts.", { t: 3 }],
+    a_fullkit: ["Arsenal", "metal-powder", "Reçois 2 Enclumes d'objets complets et 8 or.", { t: 3 }],
+    a_double: ["Double tranchant", "razor-claw", "Ton équipe inflige 35 % de dégâts en plus, mais en subit 15 % de plus.", { t: 3 }],
+    a_immortal: ["Increvables", "focus-sash", "Chaque allié survit une fois à un coup fatal avec 1 PV, puis devient intouchable 1 s.", { t: 3 }],
+    a_fullmana: ["Coup d'envoi", "power-herb", "Toute l'équipe commence le combat avec ses PP au maximum et gagne 25 % de puissance.", { t: 3 }],
+    a_egg: ["Œuf d'or", "lucky-egg", "Dans 6 manches, l'œuf éclot : 60 or et une Enclume d'artefacts.", { t: 3 }],
+    a_freeroll: ["Boutique en folie", "ultra-ball", "4 relances gratuites de la boutique à chaque manche.", { t: 3 }],
+    a_cruel: ["Pacte", "toxic-orb", "Acheter de l'expérience te coûte 3 PV de joueur au lieu de 4 or.", { t: 3 }],
+    a_wish: ["Vœu", "wishing-piece", "Reçois un Pokémon 2 étoiles de coût 4 au hasard et un composant.", { t: 3 }],
+    a_unl3: ["Clé d'or", "super-rod", "Débloque tout de suite 4 unités verrouillées au hasard, dont une de coût 5 ou plus.", { t: 3 }],
+    a_tiny: ["Cœur vaillant", "heart-scale", "Tu gagnes 40 PV de joueur, et ton équipe 10 % de PV.", { t: 3 }],
+    a_tailor: ["Tailleur", "reaper-cloth", "Reçois les écussons des 2 synergies les plus présentes sur ton terrain.", { t: 3 }],
+    a_storm: ["Tempête", "thunder-stone", "Toutes les 5 s, la foudre frappe l'ennemi qui a le plus de PV : 12 % de ses PV max, et il est étourdi 0,5 s.", { t: 3 }],
+    a_tide: ["Marée montante", "wave-incense", "À chaque manche, ton équipe gagne 2 % de dégâts en plus, pour toute la partie.", { t: 3 }],
+    a_three: ["Trois étoiles", "comet-shard", "Tes Pokémon 3 étoiles gagnent 50 % de PV, d'attaque et de puissance.", { t: 3 }],
+    a_mirror: ["Reflet", "shiny-stone", "Au début du combat, un reflet de ton Pokémon le plus fort apparaît, avec 70 % de ses PV et de son attaque.", { t: 3 }]
+  };
+  const EMB3 = { fossile: "rock-gem", glouton: "normal-gem", recif: "water-gem", brasier: "fire-gem", jungle: "grass-gem", hante: "ghost-gem", machine: "steel-gem", sorcier: "psychic-gem", horde: "ground-gem", dormeur: "fairy-gem", glacier: "ice-gem", voltage: "electric-gem", legende: "dragon-gem",
+    rempart: "iron-plate", briseur: "fist-plate", chasseur: "dread-plate", artilleur: "sky-plate", arcaniste: "mind-plate", soigneur: "pixie-plate", duelliste: "draco-plate", mastodonte: "earth-plate" };
   // un set ne garde que les synergies d'histoire que ses lignées utilisent
   { const U = new Set(); SET.lines.concat(SET.variants || []).forEach(l => (l.syn || []).forEach(k => U.add(k))); Object.keys(LORE).forEach(k => { if (!U.has(k)) delete LORE[k]; }); }
   if (SET.lore) Object.keys(LORE).forEach(k => { const o = SET.lore[k]; if (!o) { delete LORE[k]; return; } const d = o.d || []; LORE[k] = [o.n, o.col, o.th || LORE[k][2], o.v || LORE[k][3], (v, i) => String(d[Math.min(i, d.length - 1)] || "").replace(/\{v\}/g, String(v).replace(".", ","))]; });
   const SYN = {}, SYNT = {}, TCNT = {}, LOREK = Object.keys(LORE);
   // classes : une par lignée, elles comptent comme les types
-  const CLASSES = {
+  const CLASSES1 = {
     gardien: ["Gardien", "#4f7fb8", [2, 4, 6], [12, 25, 45], v => `Toute l'équipe gagne ${v} Déf. et Déf. Spé. (le double pour les Gardiens).`],
     colosse: ["Colosse", "#a0522d", [2, 4, 6], [15, 30, 55], v => `Les Colosses gagnent ${v} % de PV max.`],
     bagarreur: ["Bagarreur", "#d9622b", [2, 4, 6], [4, 7, 11], v => `Chaque attaque d'un Bagarreur lui donne ${v} % de vitesse d'attaque (8 fois max).`],
@@ -91,7 +188,7 @@
     mage: ["Mage", "#7a55d1", [2, 4, 6], [20, 45, 80], v => `Les Mages gagnent ${v} % de puissance de capacité.`],
     soutien: ["Soutien", "#d1699c", [2, 4, 6], [15, 25, 40], v => `Toute l'équipe commence le combat avec ${v} PP.`]
   };
-  const CLK = Object.keys(CLASSES);
+  const CLASSES = R3 ? CLASSES3 : CLASSES1, CLK = Object.keys(CLASSES);
   [[LORE, LOREK], [CLASSES, CLK]].forEach(([O, K]) => K.forEach(k => { const c = O[k]; TFR[k] = c[0]; TCOL[k] = c[1]; SYNT[k] = c[2]; SYN[k] = [c[3], c[4]]; TCNT[k] = LINES.filter(l => (O === CLASSES ? !l.hid && l.cl === k : (l.syn || []).includes(k) && (l.multi === k || !l.hid))).length; }));
   function traitsOf(units, badges) {
     const seen = new Set(), n = {};
@@ -120,9 +217,10 @@
     Object.assign(u, { id: ++UID, side, alive: true, ap: 1, crit: .1, critd: 1.5, vamp: 0, dodge: 0, mana: 0, sh: 0, kos: 0, amp: 1, red: 0, flat: 0, fx: {}, sy: {}, bf: [], next: 0, busy: 0, stun: 0, untarg: 0, burn: 0, burnV: 0, psn: 0, psnN: 0, psnV: 0, iceT: 0, hits: 0, dealt: 0, taken: 0, healed: 0, act: "idle", actT: 0, dir: side ? 0 : 4 });
     u.atype = (x.wild ? MON[x.wild].at : LINES[x.l].at || MON[u.mid].at) || u.types[0];
     let dm = 1;
-    u.it.forEach(id => { const I = ITEM[id]; if (!I) return; const s = I.st || {}; if (I.fx) u.fx[I.fx] = 1; if (I.fx === "evio" && u.evo) dm = 2; u.hpm += s.hp || 0; u.atk *= 1 + (s.atk || 0) / 100; u.ap += (s.ap || 0) / 100; u.as *= 1 + (s.as || 0) / 100; u.mana += s.mana || 0; u.crit += (s.crit || 0) / 100; u.vamp += (s.vamp || 0) / 100; u.dodge += (s.dodge || 0) / 100; u._d = (u._d || 0) + (s.def || 0); u._s = (u._s || 0) + (s.sdf || 0); });
-    u.def += (u._d || 0) * (u.fx.evio ? dm : 1); u.sdf += (u._s || 0) * (u.fx.evio ? dm : 1);
+    u.it.forEach(id => { const I = ITEM[id]; if (!I) return; const s = I.st || {}; if (I.fx) u.fx[I.fx] = 1; if ((I.fx === "evio" || I.fx === "evio2") && u.evo) dm = 2; u.hpm += s.hp || 0; u.atk *= 1 + (s.atk || 0) / 100; u.ap += (s.ap || 0) / 100; u.as *= 1 + (s.as || 0) / 100; u.mana += s.mana || 0; u.crit += (s.crit || 0) / 100; u.vamp += (s.vamp || 0) / 100; u.dodge += (s.dodge || 0) / 100; u._d = (u._d || 0) + (s.def || 0); u._s = (u._s || 0) + (s.sdf || 0); });
+    u.def += (u._d || 0) * (u.fx.evio || u.fx.evio2 ? dm : 1); u.sdf += (u._s || 0) * (u.fx.evio || u.fx.evio2 ? dm : 1);
     if (u.fx.orb) u.amp *= 1.15; if (u.fx.wide) u.r += 2;
+    if (u.fx.orb2) u.amp *= 1.3; if (u.fx.critd) u.critd = 2.2; if (u.fx.evio2) u.red += .12; if (u.fx.leap) u.leap = true; if (u.fx.cloak) u.untarg = 4;
     u.mpa = ROLE[u.role].mana; if (u.role === "fighter" && !u.wild) u.vamp += FVAMP[Math.min(T.st || 1, FVAMP.length - 1)] / 100;
     // synergies, classes et améliorations de l'équipe
     const n = T.syn, ti = k => tier(k, n[k] || 0), v = k => tval(k, n[k] || 0), inS = k => u.syn.includes(k) && ti(k) >= 0, hc = k => u.cl === k && ti(k) >= 0, B = T.badges || [];
@@ -152,6 +250,7 @@
       if (B.includes("xspa")) u.ap += .15; if (B.includes("guard")) u.red += .08; if (B.includes("eff")) u.effb = 1; if (B.includes("regen")) u.regenB = 1;
       if (B.includes("small") && u.cost <= 2) { u.hpm *= 1.25; u.atk *= 1.25; } if (B.includes("big") && u.cost >= 4) { u.hpm *= 1.12; u.atk *= 1.12; }
       if (B.includes("tankb") && u.role === "tank") u.hpm *= 1.2; if (B.includes("fightb") && (u.role === "fighter" || u.role === "assassin")) u.atk *= 1.15; if (B.includes("shootb") && u.role === "marksman") u.as *= 1.15; if (B.includes("castb") && u.role === "caster") u.ap += .2;
+      if (R3) sh += s3U(u, x, T, n, ti, v, inS, hc, B);
       u.hpm = Math.round(u.hpm); if (B.includes("potion")) sh += .12; u.sh += u.hpm * sh;
       if (u.sp === "disg") u.disg = 1; if (u.sp === "illu") u.untarg = 2 + u.rk; if (u.sp === "unown" && T.let) u.mid = "201" + "abcdefgh"[T.let];
     }
@@ -159,7 +258,12 @@
     u.hp = u.hpm; u.R = side ? 3 - x.r : 4 + x.r; u.C = side ? 6 - x.c : x.c; u.pR = u.R; u.pC = u.C; u.mvp = 1;
     return u;
   }
-  const mkTeam = (units, badges, st) => ({ units, badges: badges || [], st: st || 1, syn: traitsOf(units, badges) });
+  function mkTeam(units, badges, st, cx) {
+    const T = { units, badges: badges || [], st: st || 1, syn: traitsOf(units, badges), cx: cx || {} };
+    Object.keys(LVREQ).forEach(k => { if (T.syn[k] && (T.cx.lvl || 0) < LVREQ[k]) T.syn[k] = 0; });
+    if (R3) T.cx.act = Object.keys(T.syn).filter(k => SYNT[k] && tier(k, T.syn[k]) >= 0).length;
+    return T;
+  }
   function simInit(A, B, seed, rec) {
     const S = { t: 0, units: [], grid: {}, q: [], ev: [], rec: !!rec, rng: rng32(seed || 1), over: false, win: null, tick: 0, teams: [A, B], rev: [A.badges.includes("revive"), B.badges.includes("revive")], pay: [0, 0], milk: [0, 0], sacha: [null, null], centre: [0, 0], crown: [null, null], maree: [0, 0], fan: [0, 0], fanN: [0, 0], toxH: [false, false], notes: [] };
     [A, B].forEach((T, side) => { const n = T.syn, tm = tier("mystere", n.mystere || 0), z = T.units.find(x => !x.wild && LINES[x.l].sp === "unown");
@@ -185,6 +289,7 @@
       const tv = tier("savant", n.savant || 0); if (tv >= 0) { const dep = u => side ? u.R - 4 : 3 - u.R;
         for (let i = 0; i < (tv >= 2 ? 2 : 1); i++) { const L = F.filter(u => !u.boss && !u.tp), back = L.slice().sort((a, b) => dep(b) - dep(a) || (RANGED[b.role] ? 1 : 0) - (RANGED[a.role] ? 1 : 0) || a.id - b.id)[0], front = L.slice().sort((a, b) => dep(a) - dep(b) || (b.role === "tank" ? 1 : 0) - (a.role === "tank" ? 1 : 0) || a.id - b.id)[0]; if (!back || !front || dep(back) <= dep(front)) break;
           const r = back.R, c = back.C; back.R = front.R; back.C = front.C; front.R = r; front.C = c; S.grid[back.R + "," + back.C] = back; S.grid[front.R + "," + front.C] = front; back.pR = back.R; back.pC = back.C; front.pR = front.R; front.pC = front.C; back.tp = front.tp = 1; S.notes.push({ side, s: "Savants · " + back.name + " est téléporté en première ligne" }); } } });
+    s3Init(S, A, B);
     return S;
   }
   const ev = (S, e) => { if (S.rec) S.ev.push(e); };
@@ -192,33 +297,60 @@
   const foes = (S, u) => S.units.filter(e => e.alive && e.side !== u.side), allies = (S, u) => S.units.filter(e => e.alive && e.side === u.side);
   const tgtable = (S, e) => e.alive && e.untarg <= S.t;
   const bsum = (S, u, k) => { let v = 0; for (const b of u.bf) if (b.k === k && b.until > S.t) v += b.v; return v; };
-  const ATK = (S, u) => u.atk * (1 + bsum(S, u, "atk")), AS = (S, u) => u.as * (1 + bsum(S, u, "as") + (u.bstk || 0) * (u.sy.bagarreur || 0) / 100);
-  function heal(S, u, v, by) { if (!u.alive || v <= 0) return; if (u.fx.root) v *= 1.6; if (u.psn > S.t && S.toxH[1 - u.side]) v *= .6; if (u.burn > S.t) v *= .6; if (S.t > 30) v *= .5; v = Math.min(v, u.hpm - u.hp); if (v <= 0) return; u.hp += v; if (by) by.healed += v; ev(S, { k: "heal", u: u.id, v }); }
+  const ATK = (S, u) => u.atk * (1 + bsum(S, u, "atk")), AS = (S, u) => u.as * Math.max(.3, 1 + bsum(S, u, "as") + (u.bstk || 0) * (u.sy.bagarreur || 0) / 100);
+  function heal(S, u, v, by) { if (!u.alive || v <= 0) return; if (u.fx.root) v *= 1.6; if (u.psnH > S.t) v *= .5; if (u.fx.oversh) { const ov = v - (u.hpm - u.hp); if (ov > 0) u.sh = Math.min(u.hpm * .3, u.sh + ov); } if (u.psn > S.t && S.toxH[1 - u.side]) v *= .6; if (u.burn > S.t) v *= .6; if (S.t > 30) v *= .5; v = Math.min(v, u.hpm - u.hp); if (v <= 0) return; u.hp += v; if (by) by.healed += v; ev(S, { k: "heal", u: u.id, v }); }
   function status(S, t, k, d) { if (!t.alive) return; if (t.fx.goggles) { ev(S, { k: "txt", u: t.id, s: "Immunisé" }); return; } if (t.boss) d *= .4; t.stun = Math.max(t.stun, S.t + d); t.stk = k; ev(S, { k: "status", u: t.id, s: k, d }); }
   function dmg(S, src, t, amt, o) {
     o = o || {}; if (!t.alive || amt <= 0 || t.inv > S.t) return 0;
     if (t.disg && !o.dot) { t.disg = 0; t.mid = "778b"; ev(S, { k: "txt", u: t.id, s: "Déguisement !" }); return 0; }
-    if (o.basic) { if (t.fx.balloon && S.t < 5) { ev(S, { k: "txt", u: t.id, s: "Raté" }); return 0; } if (t.dodge && S.rng() < t.dodge) { ev(S, { k: "txt", u: t.id, s: "Esquive" }); return 0; } }
+    if (o.basic) { if (t.fx.balloon && S.t < 5) { ev(S, { k: "txt", u: t.id, s: "Raté" }); return 0; } if (t.dodge && S.rng() < t.dodge) { ev(S, { k: "txt", u: t.id, s: "Esquive" }); if (t.fx.dodgeheal) heal(S, t, t.hpm * .06, t); return 0; } }
     let crit = false, m = 1;
     if (!o.dot) {
       if (S.rng() < src.crit) { crit = true; amt *= src.critd; }
+      if (src.sy.embu && !src.embS[t.id]) { src.embS[t.id] = 1; if (!crit) { crit = true; amt *= src.critd; } amt *= 1 + src.sy.embu / 100; }
       m = effm(o.type || src.atype, t.types); if (m > 1 && src.fx.belt) m *= 1.3; if (m > 1 && src.effb) m *= 1.25; amt *= m;
-      amt *= 100 / (100 + Math.max(0, src.phys ? t.def : t.sdf)); amt *= src.amp;
+      if (o.basic && src.sy.masto) amt += src.hpm * src.sy.masto / 100;
+      amt *= 100 / (100 + Math.max(0, src.phys ? t.def : t.sdf) * (src.fx.pierce ? .4 : 1)); amt *= src.amp;
+      if (o.move) { if (src.fx.giant && t.hp > t.hpm * .6) amt *= 1.3; if (t.fx.magres) amt *= .65; }
+      if (src.fx.flame2 && t.burn > S.t) amt *= 1.2; if (src.fx.abshield && src.sh > 0) amt *= 1.3;
       if (src.sy.starter && src.hp < src.hpm * .4) amt *= 1 + src.sy.starter / 100;
       if (o.basic && (src.sy.dojo || src.fx.metro)) { if (src.cT === t.id) src.cN = Math.min(5, (src.cN || 0) + 1); else { src.cT = t.id; src.cN = 0; } amt *= 1 + src.cN * ((src.sy.dojo || 0) + (src.fx.metro ? 10 : 0)) / 100; }
       { const cr = S.crown[src.side]; if (cr && cr.u.alive) amt *= 1 + cr.a / 100; }
       if (src.sy.sniper) amt *= 1 + dist(src, t) * src.sy.sniper / 100; if (src.sy.predateur && t.hp < t.hpm * .5) amt *= 1 + src.sy.predateur / 100; amt = Math.max(1, amt - t.flat);
     }
     amt *= 1 - t.red; if (S.t > 30) amt *= 1 + (S.t - 30) * .08;
+    if (t.hexT > S.t) amt *= 1 + t.hexV / 100;
+    if (t.sy.recif && S.units.some(a => a.alive && a.side === t.side && a !== t && a.sy.recif && dist(a, t) <= 1)) amt *= 1 - t.sy.recif / 100;
     if (t.sh > 0) { const a = Math.min(t.sh, amt); t.sh -= a; amt -= a; if (a > 0) ev(S, { k: "sh", u: t.id }); }
     if (amt > 0 && t.fb && !t.fbU && amt >= t.hp) { t.fbU = 1; if (S.rng() < .25) { amt = t.hp - 1; t.untarg = S.t + .6; ev(S, { k: "txt", u: t.id, s: "Bandeau !" }); } }
     if (amt > 0 && t.fx.sash && !t.sashed && amt >= t.hp) { t.sashed = 1; amt = t.hp - 1; t.untarg = S.t + 1; ev(S, { k: "txt", u: t.id, s: "Ceinture Force !" }); }
     if (amt > 0 && t.sy.abri && !t.abriU && t.hp - amt < t.hpm * .5) { t.abriU = 1; t.inv = S.t + t.sy.abri; amt = Math.max(0, t.hp - t.hpm * .5); ev(S, { k: "txt", u: t.id, s: "Abri !" }); ev(S, { k: "fx", f: "shield", a: t.id, b: t.id, type: "normal" }); }
+    if (amt >= t.hp && amt > 0) {   // coups fatals : Ceinture Force du set 3, Increvables, Dernier souffle des Hantés
+      if (t.fx.sash2 && !t.sashed) { t.sashed = 1; amt = t.hp - 1; t.untarg = S.t + 2; later(S, .05, () => heal(S, t, t.hpm * .3, t)); ev(S, { k: "txt", u: t.id, s: "Ceinture Force !" }); }
+      else if (t.agI && !t.agIU) { t.agIU = 1; amt = t.hp - 1; t.untarg = S.t + 1; ev(S, { k: "txt", u: t.id, s: "Increvable !" }); }
+      else if (t.sy.hante && !t.gst) { t.gst = 1; amt = t.hp - 1; t.inv = S.t + t.sy.hante; t.gT = S.t + t.sy.hante; ev(S, { k: "txt", u: t.id, s: "Dernier souffle" }); }
+    }
     t.hp -= amt; src.dealt += amt; t.taken += amt;
     if (!o.dot) { if (t.role === "tank") t.mana = Math.min(t.mmax, t.mana + Math.min(15, amt / t.hpm * 80)); t.hurtT = S.t; }
     ev(S, { k: "dmg", u: t.id, v: amt, crit, m, dot: !!o.dot });
     if (!o.dot && src.alive) {
-      if (src.vamp) heal(S, src, amt * src.vamp, src);
+      if (src.vamp || src.soloV) heal(S, src, amt * (src.vamp + (src.soloV || 0)), src);
+      const cl = t.fx.clear;
+      if (src.sy.braise && t.alive) { t.brz = (t.brz || 0) + 1; if (t.brz >= 4) { t.brz = 0; const d = t.hpm * src.sy.braise / 100 * (t.boss ? .25 : 1); ev(S, { k: "fx", f: "ring", r: 1.5, type: "fire", a: src.id, b: t.id }); near(S, foes(S, src), t.R, t.C, 1).forEach(e => dmg(S, src, e, e.boss ? Math.min(d, e.hpm * .02) : d, { dot: true })); } }
+      if (o.move && src.sy.hex && !cl) { t.hexV = Math.max(t.hexT > S.t ? t.hexV : 0, src.sy.hex); t.hexT = S.t + 6; }
+      if (src.sy.givre && t.alive && !cl) { t.gvN = (t.gvN || 0) + 1; if (t.gvN >= 4) { t.gvN = 0; t.bf = t.bf.filter(b => !b.gv); status(S, t, "gel", 1.5); } else t.bf.push({ k: "as", v: -src.sy.givre / 100, until: S.t + 4, gv: 1 }); }
+      if (src.fx.flame2 && !cl) { t.burn = S.t + 4; t.burnV = Math.max(t.burnV, 2); t.burnBy = src; }
+      if (o.move && src.fx.sludge2 && !cl) { t.psn = S.t + 6; t.psnN = 3; t.psnV = Math.max(t.psnV, 1.5); t.psnBy = src; t.psnH = S.t + 6; }
+      if (crit && src.fx.bleed && !cl) { t.bleed = S.t + 3; t.bleedBy = src; }
+      if ((crit || m > 1) && t.fx.enigma && S.t >= (t.enT || 0)) { t.enT = S.t + 2; heal(S, t, t.hpm * .12, t); }
+      if (o.basic && !o.re) {
+        if (src.sy.brise && !cl && (t.brN || 0) < 5) { t.brN = (t.brN || 0) + 1; t.def -= src.sy.brise; t.sdf -= src.sy.brise; }
+        if (src.sy.obus) { src.obN = (src.obN || 0) + 1; if (src.obN % 3 === 0) { ev(S, { k: "fx", f: "ring", r: 1.5, type: src.atype, a: src.id, b: t.id }); near(S, foes(S, src), t.R, t.C, 1).forEach(e => dmg(S, src, e, ATK(S, src) * src.sy.obus / 100, { re: 1 })); } }
+        if (src.fx.cleave) near(S, foes(S, src), t.R, t.C, 1).forEach(e => { if (e !== t) dmg(S, src, e, ATK(S, src) * .5, { re: 1 }); });
+        if (src.fx.flinch2 && S.rng() < .25) status(S, t, "étourdi", 1);
+        if (t.sy.epine && src.alive) dmg(S, t, src, amt * t.sy.epine / 100, { dot: true });
+        if (t.fx.thorns2 && src.r <= 1 && src.alive) dmg(S, t, src, src.hpm * .06 * (src.boss ? .1 : 1), { dot: true });
+      }
       if (src.sy.fire || src.fx.flame) { t.burn = S.t + 3; t.burnV = Math.max(t.burnV, src.sy.fire || 1); t.burnBy = src; }
       if (src.sy.poison || (o.move && src.fx.sludge)) { t.psn = S.t + 4; t.psnN = Math.min(3, (t.psnN || 0) + 1); t.psnV = Math.max(t.psnV, src.sy.poison || .8); t.psnBy = src; }
       if (o.basic) {
@@ -230,6 +362,9 @@
     }
     if (t.alive && t.hp > 0) {
       if (t.fx.sitrus && !t.sit && t.hp < t.hpm * .5) { t.sit = 1; heal(S, t, t.hpm * .3, t); }
+      if (t.fx.sitrus2 && !t.sit2 && t.hp < t.hpm * .5) { t.sit2 = 1; heal(S, t, t.hpm * .45, t); t.as *= 1.3; }
+      if (t.agS && !t.agSU && t.hp < t.hpm * .4) { t.agSU = 1; heal(S, t, t.hpm * .25, t); }
+      if (t.fx.eject && !t.ejU && t.hp < t.hpm * .35) { t.ejU = 1; t.untarg = S.t + 2; heal(S, t, t.hpm * .3, t); const f = freeNear(S, t.side ? 0 : ROWS - 1, t.C); if (f) place(S, t, f[0], f[1], true); ev(S, { k: "txt", u: t.id, s: "Bouton Fuite !" }); }
       if (t.sy.ghost && !t.gh && t.hp < t.hpm * .4) { t.gh = 1; t.untarg = S.t + t.sy.ghost; heal(S, t, t.hpm * t.sy.ghost * .08, t); ev(S, { k: "txt", u: t.id, s: "Disparaît…" }); }
     }
     if (t.hp <= 0) kill(S, t, src);
@@ -237,24 +372,40 @@
   }
   function kill(S, t, src) {
     const sa = S.sacha[t.side]; if (sa && sa.n > 0 && !t.wild && t.syn.includes("sacha")) { sa.n--; t.hp = t.hpm * sa.p; t.untarg = S.t + 1; t.burn = t.psn = 0; ev(S, { k: "txt", u: t.id, s: "Jamais vaincu !" }); return; }
-    if (S.rev[t.side] && !t.wild) { S.rev[t.side] = false; t.hp = t.hpm * .4; t.untarg = S.t + 1; t.burn = t.psn = 0; ev(S, { k: "txt", u: t.id, s: "Rappel !" }); return; }
+    if (S.rev[t.side] && !t.wild && !t.gst && !t.clone) { S.rev[t.side] = false; t.hp = t.hpm * .4; t.untarg = S.t + 1; t.burn = t.psn = 0; ev(S, { k: "txt", u: t.id, s: "Rappel !" }); return; }
     if (src && src !== t) src.kos++; t.alive = false; t.hp = 0; if (S.grid[t.R + "," + t.C] === t) delete S.grid[t.R + "," + t.C]; ev(S, { k: "faint", u: t.id });
     if (t.sy.rocket) { ev(S, { k: "fx", f: "ring", self: 1, r: t.sy.rocketR + .5, type: "poison", a: t.id, b: t.id }); ev(S, { k: "txt", u: t.id, s: "Vers d'autres cieux !" }); near(S, foes(S, t), t.R, t.C, t.sy.rocketR).forEach(e => dmg(S, t, e, t.hpm * t.sy.rocket / 100, { dot: true })); }
     if (src && src.alive && src.sp === "bond") src.mana = src.mmax;
+    if (t.seed) { const sd = t.seed, e = S.units.filter(q => q.alive && q.side === t.side && !q.seed)[0]; t.seed = null; if (e) e.seed = sd; }
+    if (t.fx.ash) S.units.forEach(a => { if (a.alive && a.side === t.side) { heal(S, a, a.hpm * .3, t); ev(S, { k: "fx", f: "heal", a: a.id, b: a.id, type: "fire" }); } });
+    if (src && src !== t && src.alive) {
+      if (t.fx.knot) dmg(S, t, src, src.hpm * .4 * (src.boss ? .1 : 1), { dot: true });
+      if (src.sy.glou) { const m = 1 + src.sy.glou / 100; src.hpm = Math.round(src.hpm * m); src.atk *= m; heal(S, src, src.hpm * .2, src); ev(S, { k: "txt", u: src.id, s: "Miam !" }); }
+      if (src.agT) heal(S, src, src.hpm * .2, src);
+      if (src.fx.reset) { src.mana = src.mmax; src.atk *= 1.12; } if (src.fx.claw2) src.bf.push({ k: "as", v: 1, until: S.t + 3 });
+      if (src.fx.luck && S.luck && S.luck[src.side] < 3) { S.luck[src.side]++; S.pay[src.side]++; ev(S, { k: "txt", u: src.id, s: "+1 or" }); }
+    }
     if (src && src.alive && src.sy.ombre) { src.untarg = Math.max(src.untarg, S.t + 1); src.bf.push({ k: "as", v: src.sy.ombre / 100, until: S.t + 4 }); }
   }
   const near = (S, list, R, C, r) => list.filter(e => hd(e.R, e.C, R, C) <= r);
   function freeNear(S, R, C) { let best = null, bd = 99; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { if (S.grid[r + "," + c]) continue; const d = hd(r, c, R, C); if (d >= 1 && d < bd) { bd = d; best = [r, c]; } } return best; }
   function place(S, u, r, c, jump) { if (S.grid[u.R + "," + u.C] === u) delete S.grid[u.R + "," + u.C]; u.pR = u.R; u.pC = u.C; u.R = r; u.C = c; S.grid[r + "," + c] = u; u.mvp = 0; u.mvd = jump ? .28 : .3; u.jump = !!jump; }
   function cast(S, u, t) {
-    const mv = u.mv, lock = .55; u.mana = u.fx.elixir ? 20 : 0; u.busy = S.t + lock; u.act = "cast"; u.actT = S.t; u.actD = lock; u.next = Math.max(u.next, S.t + lock);
+    const mv = u.mv, lock = .55; u.mana = Math.max(u.fx.elixir ? 20 : 0, u.fx.elixir2 ? 30 : 0, u.agB ? 25 : 0);
+    if (u.fx.elixir2) S.units.forEach(a => { if (a.alive && a.side === u.side && a !== u && a.mmax && dist(a, u) <= 1) a.mana = Math.min(a.mmax, a.mana + 12); });
+    if (u.fx.spray) u.ap += .18;
+    if (!u.echoing) {
+      if (u.sy.fos) allies(S, u).forEach(a => { if (a.sy.fos && (a.foN || 0) < 8) { a.foN = (a.foN || 0) + 1; a.amp *= 1 + a.sy.fos / 100; a.as *= 1 + a.sy.fos / 200; } });
+      const vv = S.volt ? S.volt[u.side] : 0; if (vv && !u.wild) { S.dyn[u.side]++; if (S.dyn[u.side] % 3 === 0) later(S, .35, () => { const L = shuf(foes(S, u), S.rng).slice(0, 2); L.forEach(e => dmg(S, u, e, u.pw * vv / 100, { type: "electric" })); if (L.length) ev(S, { k: "fx", f: "chain", a: u.id, b: L[0].id, type: "electric", ids: L.map(e => e.id) }); }); }
+      if (u.sy.echo) later(S, .9, () => { if (!u.alive || u.stun > S.t) return; const ap = u.ap, mn = u.mana; u.echoing = 1; u.ap = ap * u.sy.echo / 100; cast(S, u, u.tgt && u.tgt.alive ? u.tgt : t); u.mana = mn; later(S, .35, () => { u.ap += ap - ap * u.sy.echo / 100; u.echoing = 0; }); });
+    } u.busy = S.t + lock; u.act = "cast"; u.actT = S.t; u.actD = lock; u.next = Math.max(u.next, S.t + lock);
     ev(S, { k: "cast", u: u.id, n: mv[0] }); if (u.sp === "payday" && S.pay[u.side] < 2) { S.pay[u.side]++; ev(S, { k: "txt", u: u.id, s: "+1 or" }); }
     if (u.sp === "milk" && S.milk[u.side] < 2) { S.milk[u.side]++; ev(S, { k: "txt", u: u.id, s: "+1 PV" }); }
     if (u.sy.concours) allies(S, u).forEach(a => { if (a !== u && a.mmax) a.mana = Math.min(a.mmax, a.mana + u.sy.concours); }); if (u.sy.survolte) u.bf.push({ k: "as", v: u.sy.survolte / 100, until: S.t + 4 });
     later(S, .3, () => {
       if (!u.alive) return; let P = u.pw * mv[2] * u.ap, x = mv[3], k = mv[1]; const F = foes(S, u), O = { move: true };
       if (k === "metro") { const o = [["aoe", 0, 1], ["chain", 4, .9], ["line", 0, 1.1], ["sleep", 1.5, .6], ["healall", 0, 1.3]][Math.floor(S.rng() * 5)]; k = o[0]; x = o[1]; P *= o[2]; }
-      if (!t.alive || !tgtable(S, t)) { t = F.filter(e => tgtable(S, e)).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (!t && !["heal", "healall", "shield", "selfheal", "buffall"].includes(k)) return; }
+      if (!t || !t.alive || !tgtable(S, t)) { t = F.filter(e => tgtable(S, e)).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (!t && !["heal", "healall", "shield", "selfheal", "buffall"].includes(k)) return; }
       const fxE = (kind, o) => ev(S, Object.assign({ k: "fx", f: kind, type: u.atype, a: u.id, b: t ? t.id : 0 }, o || {}));
       if (k === "strike") { fxE("hit"); dmg(S, u, t, P, O); }
       else if (k === "aoe") { fxE("ring", { r: 1.5 }); near(S, F, t.R, t.C, 1).forEach(e => dmg(S, u, e, P, O)); }
@@ -278,10 +429,11 @@
   }
   function attack(S, u, t) {
     const as = AS(S, u), lock = Math.min(.45, .55 / as), ranged = u.r > 1, d = lock * .5 + (ranged ? dist(u, t) * .06 : 0);
-    u.next = S.t + 1 / as; u.busy = S.t + lock; u.act = "atk"; u.actT = S.t; u.actD = lock; u.hits++; if (u.sy.bagarreur && (u.bstk || 0) < 8) u.bstk = (u.bstk || 0) + 1;
+    u.next = S.t + 1 / as; u.busy = S.t + lock; u.act = "atk"; u.actT = S.t; u.actD = lock; u.hits++; if (u.sy.bagarreur && (u.bstk || 0) < 8) u.bstk = (u.bstk || 0) + 1; if (u.fx.rage && (u.rgN || 0) < 12) { u.rgN = (u.rgN || 0) + 1; u.as *= 1.05; }
     if (ranged) ev(S, { k: "proj", a: u.id, b: t.id, t0: S.t + lock * .5, t1: S.t + d, type: u.atype });
     later(S, d, () => {
-      if (!u.alive && !ranged) return; if (u.sy.bluff && !u.bluffU && t.alive) { u.bluffU = 1; status(S, t, "peur", u.sy.bluff); } dmg(S, u, t, ATK(S, u), { basic: true }); if (u.alive) u.mana = Math.min(u.mmax, u.mana + u.mpa);
+      if (!u.alive && !ranged) return; if (u.sy.bluff && !u.bluffU && t.alive) { u.bluffU = 1; status(S, t, "peur", u.sy.bluff); } dmg(S, u, t, ATK(S, u), { basic: true }); if (u.alive) u.mana = Math.min(u.mmax, u.mana + u.mpa + (u.fx.shojin ? 6 : 0));
+      if (u.alive && u.fx.dbl && t.alive && S.rng() < .35) later(S, .12, () => { if (u.alive && t.alive) { ev(S, { k: "fx", f: "hit", a: u.id, b: t.id, type: u.atype }); dmg(S, u, t, ATK(S, u), { basic: true }); } });
       if (u.alive && u.sy.electric && u.hits % 3 === 0) { const L = foes(S, u).sort((a, b) => dist(a, t) - dist(b, t)).slice(0, u.sy.electric); L.forEach(e => dmg(S, u, e, ATK(S, u) * .6, { type: "electric" })); if (L.length) ev(S, { k: "fx", f: "chain", a: u.id, b: L[0].id, type: "electric", ids: L.map(e => e.id) }); }
     });
   }
@@ -301,11 +453,22 @@
     if (S.tick % 80 === 0) [0, 1].forEach(sd => { if (!S.centre[sd]) return; const a = S.units.filter(u => u.alive && u.side === sd && u.hp < u.hpm).sort((p, q) => p.hp / p.hpm - q.hp / q.hpm)[0]; if (a) { heal(S, a, a.hpm * S.centre[sd] / 100, a); ev(S, { k: "fx", f: "heal", a: a.id, b: a.id, type: "fairy" }); } });
     if (S.tick % 120 === 0) [0, 1].forEach(sd => { const v = S.maree[sd]; if (!v) return; const m = S.units.find(u => u.alive && u.side === sd && u.syn.includes("abysse")); if (!m) return; ev(S, { k: "fx", f: "ring", self: 1, r: 4.5, type: "water", a: m.id, b: m.id }); foes(S, m).forEach(e => dmg(S, m, e, e.hpm * v / 100 * (e.boss ? .25 : 1), { dot: true })); });
     if (S.tick % 60 === 0) [0, 1].forEach(sd => { const v = S.fan[sd]; if (!v || S.fanN[sd] >= 8) return; S.fanN[sd]++; S.units.forEach(u => { if (u.alive && u.side === sd) u.as *= 1 + v / 100; }); });
+    if (S.tick % 120 === 0) S.units.forEach(u => { if (u.alive && u.sy.mach) u.sh = Math.max(u.sh, u.hpm * u.sy.mach / 100); });
     if (S.tick % 80 === 0) S.units.forEach(u => { if (u.alive && u.sy.titan && (u.tiN || 0) < 6) { u.tiN = (u.tiN || 0) + 1; u.amp *= 1 + u.sy.titan / 100; } });
+    if (S.storm && S.tick % 100 === 0) S.storm.forEach(sd => { const by = S.units.find(u => u.alive && u.side === sd), e = S.units.filter(u => u.alive && u.side !== sd && tgtable(S, u)).sort((a, b) => b.hp - a.hp)[0]; if (!by || !e) return; ev(S, { k: "fx", f: "chain", a: by.id, b: e.id, type: "electric", ids: [e.id] }); dmg(S, by, e, e.hpm * .12 * (e.boss ? .25 : 1), { dot: true }); status(S, e, "para", .5); });
     for (const u of S.units) {
       if (!u.alive) continue;
+      if (u.gT && S.t >= u.gT) { u.inv = 0; u.gT = 0; kill(S, u, null); continue; }
       if (u.mvp < 1) u.mvp = Math.min(1, u.mvp + DT / u.mvd);
       if (sec) {
+        if (u.fx.clear) { u.burn = 0; u.psn = 0; }
+        if (u.zz) heal(S, u, u.hpm * .05, u);
+        if (u.fx.regen2) heal(S, u, u.hpm * .03, u); if (u.fx.dew && u.mmax) u.mana = Math.min(u.mmax, u.mana + 4);
+        if (u.fx.orb2 && u.hp > u.hpm * .05) u.hp -= u.hpm * .015;
+        if (u.sy.aura) S.units.forEach(a => { if (a.alive && a.side === u.side && a !== u && a.hp < a.hpm && dist(a, u) <= 1) heal(S, a, a.hpm * u.sy.aura / 100, u); });
+        if (u.sy.solo) { const alone = !S.units.some(a => a.alive && a.side === u.side && a !== u && dist(a, u) <= 1); u.soloV = alone ? u.sy.solo / 300 : 0; if (alone) u.bf.push({ k: "as", v: u.sy.solo / 100, until: S.t + 1.04 }); }
+        if (u.seed && S.t > 12) u.seed = null; if (u.seed) { const sd = u.seed, d = dmg(S, sd.by, u, u.hpm * sd.v / 100 * (u.boss ? .25 : 1), { dot: true }), a = S.units.filter(q => q.alive && q.side === sd.by.side && q.hp < q.hpm).sort((p, q) => p.hp / p.hpm - q.hp / q.hpm)[0]; if (a && d > 0) heal(S, a, d, sd.by); if (!u.alive) continue; }
+        if (u.bleed > S.t) { dmg(S, u.bleedBy || u, u, u.hpm * .03 * (u.boss ? .25 : 1), { dot: true }); if (!u.alive) continue; }
         if (u.fx.goggles) { u.burn = 0; u.psn = 0; }
         if (u.nm > S.t) { dmg(S, u.nmBy || u, u, u.hpm * .05 * (u.boss ? .25 : 1), { dot: true }); if (!u.alive) continue; }
         if (u.regen) heal(S, u, u.hpm * u.regen / 100, u); if (u.regenB && S.t <= 8) heal(S, u, u.hpm * .02, u);
@@ -321,7 +484,7 @@
       if (u.busy > S.t || u.mvp < 1) continue;
       if (u.act !== "idle") { u.act = "idle"; u.actT = S.t; }
       let t = u.tgt;
-      if (!t || !tgtable(S, t) || dist(u, t) > u.r) { const F = foes(S, u).filter(e => tgtable(S, e)); if (!F.length) continue; let bd = 99; t = null; for (const e of F) { const d = dist(u, e) + (e.role === "tank" ? -.3 : e.role === "assassin" ? .3 : 0) + (e.sp === "taunt" ? -1.6 : 0); if (d < bd || (d === bd && e.id < t.id)) { bd = d; t = e; } } u.tgt = t; }
+      if (!t || !tgtable(S, t) || dist(u, t) > u.r) { const F = foes(S, u).filter(e => tgtable(S, e)); if (!F.length) continue; let bd = 99; t = null; for (const e of F) { const d = dist(u, e) + (e.role === "tank" ? -.3 : e.role === "assassin" ? .3 : 0) + (e.sp === "taunt" || e.fx.taunt ? -1.6 : 0); if (d < bd || (d === bd && e.id < t.id)) { bd = d; t = e; } } u.tgt = t; }
       if (dist(u, t) <= u.r) { u.face = [t.R, t.C]; if (u.mv && u.mana >= u.mmax) cast(S, u, t); else if (S.t >= u.next) attack(S, u, t); }
       else moveToward(S, u, t);
     }
@@ -331,6 +494,132 @@
   }
   function simRun(A, B, seed) { const S = simInit(A, B, seed); let n = 0; while (!S.over && n++ < 1200) step(S); return S; }
 
+  // ---------- set 3 : effets des synergies et des améliorations sur une unité (appelé par mkU) ; renvoie une part de bouclier ----------
+  function s3U(u, x, T, n, ti, v, inS, hc, B) {
+    let sh = 0; const cx = T.cx || {}, has = id => B.includes(id);
+    if (inS("fossile")) u.sy.fos = v("fossile"); if (inS("glouton")) u.sy.glou = v("glouton"); if (inS("recif")) u.sy.recif = v("recif"); if (inS("brasier")) u.sy.braise = v("brasier");
+    if (inS("hante")) u.sy.hante = v("hante"); if (inS("machine")) { u.sy.mach = v("machine"); sh += v("machine") / 100; } if (inS("sorcier")) u.sy.hex = v("sorcier");
+    if (inS("horde")) { const m = 1 + v("horde") * (n.horde || 0) / 100; u.hpm *= m; u.atk *= m; }
+    if (inS("dormeur")) u.sy.dodo = v("dormeur"); if (inS("glacier")) u.sy.givre = v("glacier");
+    if (ti("legende") >= 0) { u.amp *= 1 + v("legende") / 500; if (u.syn.includes("legende")) { const m = 1 + v("legende") / 100; u.hpm *= m; u.atk *= m; u.pw *= m; } }
+    if (hc("rempart")) { u.def += v("rempart"); u.sdf += v("rempart"); u.sy.epine = v("rempart"); }
+    if (hc("briseur")) u.sy.brise = v("briseur"); if (hc("chasseur")) { u.sy.embu = v("chasseur"); u.embS = {}; } if (hc("artilleur")) u.sy.obus = v("artilleur");
+    if (hc("arcaniste")) u.sy.echo = v("arcaniste"); if (hc("soigneur")) u.sy.aura = v("soigneur"); if (hc("duelliste")) u.sy.solo = v("duelliste");
+    if (hc("mastodonte")) { u.hpm *= 1 + v("mastodonte") / 100; u.sy.masto = [1.5, 2.5][ti("mastodonte")]; }
+    // améliorations
+    const row = x.r || 0, full = u.it.filter(id => ITEM[id] && ITEM[id].mk).length, act = cx.act || 0;
+    if (has("a_first")) { if (row === 0) u.hpm *= 1.18; if (row === 3) { u.atk *= 1.15; u.ap += .15; } }
+    if (has("a_sitrus")) u.agS = 1; if (has("a_thrill")) u.agT = 1; if (has("a_immortal")) u.agI = 1; if (has("a_battery")) u.agB = 1;
+    if (has("a_bench")) { const m = 1 + .02 * (cx.bn || 0); u.atk *= m; u.ap += .02 * (cx.bn || 0); }
+    if (has("a_item1") && u.it.length) { u.hpm += 150; u.as *= 1.1; }
+    if (has("a_noitem") && !u.it.length) { u.hpm *= 1.25; u.atk *= 1.15; u.ap += .15; }
+    if (has("a_speed")) u.bf.push({ k: "as", v: .35, until: 6 }); if (has("a_mana")) u.mana += 20;
+    if (has("a_low") && (cx.php || 100) < 50) u.amp *= 1.18;
+    if (has("a_crit")) { u.crit += .15; u.critd += .2; } if (has("a_wall")) sh += .2;
+    if (has("a_plume") && u.cost <= 2) { u.hpm *= 1.2; u.as *= 1.3; }
+    if (has("a_range") && u.r > 1) { u.r += 1; u.amp *= 1.1; }
+    if (has("a_twin") && T.units.filter(y => !y.wild && pk(y.l) === pk(x.l)).length === 2) { u.hpm *= 1.3; u.atk *= 1.3; u.ap += .3; }
+    if (has("a_trait")) { u.amp *= 1 + .04 * act; u.hpm *= 1 + .03 * act; }
+    if (has("a_none") && !(ti(u.cl) >= 0) && !u.syn.some(k => ti(k) >= 0)) { u.hpm *= 1.45; u.as *= 1.45; }
+    if (has("a_vamp")) u.vamp += .12; if (has("a_item2") && full) { u.hpm *= 1 + .08 * full; u.atk *= 1 + .08 * full; }
+    if (has("a_double")) { u.amp *= 1.35; u.red -= .15; } if (has("a_fullmana")) { u.ap += .25; u.agM = 1; }
+    if (has("a_tiny")) u.hpm *= 1.1; if (has("a_tide")) u.amp *= 1 + .02 * (cx.tide || 0);
+    if (has("a_three") && u.rk >= 3) { u.hpm *= 1.5; u.atk *= 1.5; u.ap += .5; }
+    return sh;
+  }
+  // début du combat : objets et synergies qui dépendent du placement, améliorations d'équipe
+  function s3Init(S, A, B) {
+    S.dyn = [0, 0]; S.volt = [0, 0]; S.luck = [0, 0];
+    S.units.forEach(u => {
+      const nb = () => S.units.filter(a => a.side === u.side && a !== u && dist(a, u) <= 1);
+      if (u.fx.clay2) { const f = () => S.units.filter(a => a.alive && a.side === u.side && dist(a, u) <= 1).forEach(a => { a.sh += a.hpm * .3; ev(S, { k: "fx", f: "shield", a: a.id, b: a.id, type: "normal" }); }); f(); later(S, 12, () => { if (u.alive) f(); }); }
+      if (u.fx.claw2) u.bf.push({ k: "as", v: 1, until: 6 });
+      if (u.fx.abshield) u.sh += u.hpm * .4;
+      if (u.fx.boost) { u.bf.push({ k: "atk", v: .5, until: 10 }); u.ap += .5; later(S, 10, () => { u.ap -= .5; }); }
+      if (u.fx.redcard) { const e = S.units.filter(q => q.side !== u.side).sort((a, b) => dist(a, u) - dist(b, u) || a.id - b.id)[0]; if (e) { status(S, e, "étourdi", 2.5); e.hp -= e.hpm * .2 * (e.boss ? .25 : 1); ev(S, { k: "txt", u: e.id, s: "Carton Rouge !" }); } }
+      if (u.agM && u.mmax) u.mana = u.mmax;
+      if (u.sy.dodo) { u.stun = 3; u.stk = "dodo"; u.untarg = 3; u.zz = 1; later(S, 3, () => { u.zz = 0; if (!u.alive) return; u.mana = u.mmax; u.amp *= 1 + u.sy.dodo / 100; ev(S, { k: "txt", u: u.id, s: "Bien dormi !" }); }); }
+    });
+    [A, B].forEach((T, side) => { const n = T.syn, mine = S.units.filter(u => u.side === side && !u.wild), F = S.units.filter(u => u.side !== side), has = id => T.badges.includes(id);
+      S.volt[side] = tval("voltage", n.voltage || 0);
+      const tj = tier("jungle", n.jungle || 0); if (tj >= 0 && F.length && mine.length) { const L = F.slice(), by = mine.find(u => u.syn.includes("jungle")) || mine[0]; for (let i = 0; i <= tj && L.length; i++) { const e = L.splice(Math.floor(S.rng() * L.length), 1)[0]; e.seed = { by, v: [1.5, 2.5, 3.5][tj] }; } S.notes.push({ side, s: "Jungle · " + (tj + 1) + " Vampigraine" + (tj ? "s" : "") + " semée" + (tj ? "s" : "") }); }
+      if (!mine.length) return;
+      const best = f => mine.slice().sort(f)[0], up = (u, h, a) => { u.hpm = Math.round(u.hpm * h); u.hp = u.hpm; u.atk *= a; u.ap += a - 1; };
+      if (has("a_star")) up(best((a, b) => b.rk - a.rk || b.cost - a.cost || a.id - b.id), 1.25, 1.2);
+      if (has("a_carry")) up(best((a, b) => b.cost - a.cost || b.rk - a.rk || a.id - b.id), 1.4, 1.4);
+      if (has("a_ascend")) later(S, 12, () => { S.units.forEach(u => { if (u.alive && u.side === side) u.amp *= 1.45; }); const u = mine.find(q => q.alive); if (u) ev(S, { k: "txt", u: u.id, s: "Ascension !" }); });
+      if (has("a_burnall")) F.forEach(e => { if (e.fx.clear || e.fx.goggles) return; e.burn = 8; e.burnV = Math.max(e.burnV, 1.5); e.burnBy = mine[0]; });
+      if (has("a_stun")) F.forEach(e => status(S, e, "étourdi", 1.2));
+      if (has("a_second")) later(S, 10, () => S.units.forEach(u => { if (u.alive && u.side === side) { heal(S, u, (u.hpm - u.hp) * .4, u); ev(S, { k: "fx", f: "heal", a: u.id, b: u.id, type: "grass" }); } }));
+      if (has("a_guard")) mine.filter(u => u.role === "tank").forEach(u => S.units.filter(a => a.side === side && a !== u && dist(a, u) <= 1).forEach(a => { a.sh += u.hpm * .25; }));
+      if (has("a_exile")) mine.forEach(u => { if (!S.units.some(a => a.side === side && a !== u && dist(a, u) <= 1)) u.sh += u.hpm * .35; });
+      if (has("a_storm")) S.storm = (S.storm || []).concat([side]);
+      if (has("a_mirror")) { const o = best((a, b) => b.hpm * b.atk - a.hpm * a.atk || a.id - b.id), f = freeNear(S, o.R, o.C); if (f && o.ref) { const c = mkU(S, side, Object.assign({}, o.ref, { r: 0, c: 0 }), T); c.hpm = Math.round(c.hpm * .7); c.hp = c.hpm; c.atk *= .7; c.pw *= .7; c.name = "Reflet de " + o.name; c.clone = 1; c.ref = null; c.R = f[0]; c.C = f[1]; c.pR = c.R; c.pC = c.C; S.grid[c.R + "," + c.C] = c; S.units.push(c); } }
+    });
+  }
+  // ---------- set 3 : unités à débloquer ----------
+  const LOCKED = SHOP.filter(l => l.lock), ofW = (x, w) => LINES[pk(x.l)].ids[0] === w, s3s = p => p.s3 || (p.s3 = { ko: 0, dead: 0, mk: 0, rr: 0, rrR: 0, norr: 0, boss: 0, cr: 0, kb: {}, f: {}, sold: {}, nu: [], g: [], tide: 0 });
+  function ulProg(p, l) {
+    const m = l.lock, s = s3s(p), O = owned(p), isArt = id => ITEM[id] && ITEM[id].art;
+    switch (m.t) {
+      case "dead": return [s.dead, m.n]; case "bench": return [p.bench.filter(Boolean).length, m.n]; case "trait": return [s.f[l.k] || 0, m.x || 1]; case "faint": case "losewith": return [s.f[l.k] || 0, m.n];
+      case "noroll": return [s.norr, m.n]; case "reroll": return [s.rr, m.n]; case "boss": return [s.boss, m.n]; case "craft": return [s.cr, m.n]; case "ko": return [s.ko, m.n]; case "multiko": return [s.mk, m.n];
+      case "hp": return [p.hp <= m.n ? 1 : 0, 1]; case "streak": return [Math.max(0, m.s > 0 ? p.streak : -p.streak), m.n]; case "gold": return [Math.min(p.gold, m.n), m.n];
+      case "full": return [p.board.reduce((a, x) => a + x.it.filter(id => ITEM[id] && ITEM[id].mk).length, 0), m.n]; case "koby": return [s.kb[m.w] || 0, m.n];
+      case "star": { const a = O.some(x => ofW(x, m.w) && x.rk >= m.rk) ? 1 : 0; return m.lvl ? [a + (p.lvl >= m.lvl ? 1 : 0), 2] : [a, 1]; }
+      case "art": return [p.items.filter(isArt).length + O.reduce((a, x) => a + x.it.filter(isArt).length, 0), m.n];
+      case "items": return [O.reduce((a, x) => ofW(x, m.w) ? Math.max(a, x.it.length) : a, 0), m.n]; case "sell": return [(s.sold[m.w] || 0) >= m.rk ? 1 : 0, 1];
+      case "artOn": return [O.some(x => ofW(x, m.w) && x.it.some(isArt)) ? 1 : 0, 1];
+    }
+    return [0, 1];
+  }
+  const isUnl = (p, k) => !LINES[k].lock || !!(p.unl && p.unl[k]);
+  function unlock(p, k) { if (isUnl(p, k)) return false; (p.unl = p.unl || {})[k] = 1; const s = s3s(p); s.nu.push(k); s.g.push(k); return true; }
+  function ulCheck(p) { if (!R3 || !p || p.dead) return []; const out = []; LOCKED.forEach(l => { if (isUnl(p, l.k)) return; const [a, b] = ulProg(p, l); if (a >= b && unlock(p, l.k)) out.push(l.k); }); return out; }
+  // après un combat : ce que les missions ont besoin de savoir
+  function s3After(p, T, S, side, won, pvp) {
+    const s = s3s(p), U = S.units.filter(u => u.side === side && !u.wild && !u.clone), on = w => p.board.some(x => ofW(x, w));
+    U.forEach(u => { s.ko += u.kos; s.mk = Math.max(s.mk, u.kos); if (!u.alive) s.dead++; const w = u.l != null ? LINES[pk(u.l)].ids[0] : null; if (w != null) s.kb[w] = (s.kb[w] || 0) + u.kos; });
+    if (G.info.boss != null && won) s.boss++;
+    LOCKED.forEach(l => { const m = l.lock; if (isUnl(p, l.k)) return;
+      if (m.t === "trait" && (T.syn[m.k] || 0) >= m.n && (!m.w || on(m.w)) && (!m.win || won)) s.f[l.k] = (s.f[l.k] || 0) + 1;
+      if (m.t === "faint" && U.some(u => u.l != null && LINES[pk(u.l)].ids[0] === m.w && !u.alive)) s.f[l.k] = (s.f[l.k] || 0) + 1;
+      if (m.t === "losewith" && !won && on(m.w)) s.f[l.k] = (s.f[l.k] || 0) + 1; });
+    if (pvp && p.badges.includes("a_spoils")) p.gold += won ? 2 : 1;
+    ulCheck(p);
+  }
+  function s3Unlock(p, n, maxC, minC) { const L = shuf(LOCKED.filter(l => !isUnl(p, l.k) && l.c <= (maxC || 9) && l.c >= (minC || 0)), G.rng).slice(0, n); L.forEach(l => unlock(p, l.k)); return L.length; }
+  // début de manche d'un joueur : améliorations au long cours et suivi des missions
+  function s3Round(p) {
+    const s = s3s(p), B = p.badges;
+    if (G.round > 0) { s.norr = s.rrR ? 0 : s.norr + 1; if (!s.rrR && B.includes("a_patient")) p.gold += 3; s.rrR = 0; }
+    if (B.includes("a_lvl")) addXp(p, 2); if (B.includes("a_lvlup")) addXp(p, 4); if (B.includes("a_tide")) s.tide++;
+    if (s.egg != null && G.round >= s.egg) { s.egg = null; p.gold += 60; p.items.push("anvil_art"); s.hatch = 1; }
+    if (B.includes("a_pandora")) { p.bench.forEach((x, i) => { if (!x) return; const c = LINES[x.l].c, L = SHOP.filter(l => l.c === c && l.k !== pk(x.l) && isUnl(p, l.k) && !l.multi && G.pool[l.k] >= Math.pow(3, x.rk - 1)); if (!L.length) return; giveBack(x); const l = pick(L, G.rng); x.l = l.k; x.rk = Math.min(x.rk, maxRk(l)); G.pool[l.k] -= Math.pow(3, x.rk - 1); }); merge(p); }
+    p.free = B.includes("a_freeroll") ? 4 : B.includes("a_trade2") ? 2 : B.includes("ball") ? 1 : 0;
+    ulCheck(p);
+  }
+  function s3Take(p, id) {
+    const s = s3s(p), give = (n, id2) => { for (let i = 0; i < n; i++) p.items.push(id2 || pick(COMPK, G.rng)); };
+    if (id === "a_gold1") p.gold += 10; if (id === "a_gold2") p.gold += 22; if (id === "a_gold3") p.gold += 45; if (id === "a_hedge") p.gold += 8;
+    if (id === "a_lvl") addXp(p, 16); if (id === "a_lvlup" && p.lvl < 9) addXp(p, XPN[p.lvl - 1] - p.xp); if (id === "a_comp") give(3);
+    if (id === "a_radiant") give(2, "anvil_art"); if (id === "a_fullkit") { give(2, "anvil_full"); p.gold += 8; }
+    if (id === "a_unl1") s3Unlock(p, 1, 3); if (id === "a_unl2") s3Unlock(p, 2, 4); if (id === "a_unl3") { s3Unlock(p, 1, 9, 5); s3Unlock(p, 3); }
+    if (id === "a_tiny") p.hp += 40; if (id === "a_egg") s.egg = G.round + 6;
+    if (id === "a_dupe") { const x = owned(p).slice().sort((a, b) => LINES[b.l].c - LINES[a.l].c || b.rk - a.rk)[0]; if (x) { const k = pk(x.l); if (G.pool[k] > 0) G.pool[k]--; addUnit(p, k); } }
+    if (id === "a_wish") { const L = SHOP.filter(l => l.c === 4 && isUnl(p, l.k) && G.pool[l.k] >= 3); if (L.length) { const l = pick(L, G.rng); for (let i = 0; i < 3; i++) { G.pool[l.k]--; addUnit(p, l.k); } } give(1); }
+    if (id === "a_tailor") { const T = traitsOf(p.board, []); Object.keys(T).filter(k => SYNT[k] && !LVREQ[k] && !p.badges.includes("emb_" + k)).sort((a, b) => T[b] - T[a]).slice(0, 2).forEach(k => p.badges.push("emb_" + k)); }
+    if (id === "a_freeroll") p.free = Math.max(p.free, 4); if (id === "a_trade2") p.free = Math.max(p.free, 2);
+    ulCheck(p);
+  }
+  // les 3 choix d'amélioration de la partie : le palier de chaque choix est le même pour tous les joueurs
+  const AGPAT = [[1, 1, 2], [1, 2, 2], [1, 2, 2], [2, 2, 2], [2, 2, 2], [1, 2, 3], [2, 2, 3], [2, 2, 3], [2, 3, 3], [1, 3, 3], [3, 2, 3], [3, 3, 3]];
+  function s3Offer(p, tierN, seen) {
+    const T = traitsOf(p.board, p.badges), ok = b => !p.badges.includes(b) && !(seen || []).includes(b) && BADGE[b][3] && BADGE[b][3].t === tierN, all = Object.keys(BADGE).filter(ok);
+    const emb = all.filter(b => b.slice(0, 4) === "emb_" && (T[b.slice(4)] || 0) >= 1), rest = shuf(all.filter(b => b.slice(0, 4) !== "emb_" && (b.slice(0, 5) !== "a_unl" || LOCKED.some(l => !isUnl(p, l.k)))), G.rng);
+    const opts = emb.length && G.rng() < .45 ? [pick(emb, G.rng)].concat(rest.slice(0, 2)) : rest.slice(0, 3); return shuf(opts, G.rng);
+  }
+  function rerollChoice(p) { const c = p.choices[0]; if (!c || c.k !== "badge" || !c.rr) return false; c.seen = (c.seen || []).concat(c.opts); const o = s3Offer(p, c.tier, c.seen); if (o.length < 2) return false; c.opts = o; c.rr--; return true; }
   // ---------- partie ----------
   const ODDS = [[100, 0, 0, 0, 0, 0], [100, 0, 0, 0, 0, 0], [75, 25, 0, 0, 0, 0], [55, 30, 15, 0, 0, 0], [45, 33, 20, 2, 0, 0], [30, 40, 25, 5, 0, 0], [19, 30, 35, 15, 1, 0], [15, 20, 32, 30, 3, 0], [10, 15, 25, 34, 15, 1]];
   const XPN = [2, 2, 6, 10, 20, 36, 56, 80], POOLN = [22, 20, 17, 10, 9, 3], STDMG = [0, 0, 2, 4, 6, 9, 13, 18, 25];
@@ -364,10 +653,11 @@
     tutetekri: ["Tutétékri", "dusk-stone", "Ton Tutafeh prend sa forme de Galar et évolue en Tutétékri : +25 % de statistiques et un Mur Runique qui le protège.", { hero: "tutetekri", need: 562 }]
   };
   ["fire-gem", "poison-gem", "dragon-gem", "ghost-gem", "fairy-gem", "normal-gem", "water-gem"].forEach((g, i) => { const k = ["sacha", "rocket", "ligue", "mystere", "film", "centre", "vgc"][i]; if (!LORE[k]) return; BADGE["emb_" + k] = ["Écusson " + LORE[k][0], g, `Compte comme un Pokémon ${LORE[k][0]} de plus sur ton terrain.`]; });
-  ["steel-gem", "rock-gem", "fighting-gem", "dark-gem", "psychic-gem", "grass-gem", "electric-gem", "ice-gem", "flying-gem"].forEach((g, i) => { const k = CLK[i]; BADGE["emb_" + k] = ["Écusson " + CLASSES[k][0], g, `Compte comme un ${CLASSES[k][0]} de plus sur ton terrain.`]; });
+  ["steel-gem", "rock-gem", "fighting-gem", "dark-gem", "psychic-gem", "grass-gem", "electric-gem", "ice-gem", "flying-gem"].forEach((g, i) => { const k = CLK[i]; if (R3 || !CLASSES[k]) return; BADGE["emb_" + k] = ["Écusson " + CLASSES[k][0], g, `Compte comme un ${CLASSES[k][0]} de plus sur ton terrain.`]; });
   Object.entries({ starter: "meadow-plate", royal: "draco-plate", dojo: "fist-plate", forge: "iron-plate", cauchemar: "dread-plate", concours: "pixie-plate", titan: "stone-plate", toxik: "toxic-plate", savant: "mind-plate", abysse: "splash-plate" }).forEach(([k, g]) => { if (LORE[k]) BADGE["emb_" + k] = ["Écusson " + LORE[k][0], g, `Compte comme un Pokémon ${LORE[k][0]} de plus sur ton terrain.`]; });
   if (SET.badges) Object.keys(SET.badges).forEach(k => { if (BADGE[k]) BADGE[k][0] = SET.badges[k]; });
   if (SET.heroes) { Object.keys(BADGE).forEach(k => { if (BADGE[k][3] && BADGE[k][3].hero) delete BADGE[k]; }); SET.heroes.forEach(h => { BADGE[h.key] = [h.n, h.img, h.d, { hero: h.key, need: h.need }]; }); }
+  if (R3) { Object.keys(BADGE).forEach(k => delete BADGE[k]); Object.assign(BADGE, AUG3); [[LORE, LOREK], [CLASSES, CLK]].forEach(([O, K]) => K.forEach(k => { if (!LVREQ[k]) BADGE["emb_" + k] = ["Écusson " + O[k][0], EMB3[k] || "normal-gem", `Compte comme un Pokémon ${O[k][0]} de plus sur ton terrain.`, { t: 2 }]; })); }
   const badgeOK = (p, b) => { const o = BADGE[b][3]; return !o || !o.need || owned(p).some(x => LINES[pk(x.l)].ids[0] === o.need); };
   const BADGER = [3, 10, 16];
   let G = null;
@@ -383,7 +673,7 @@
   // côté invité en multijoueur : copie locale de la partie, reçue de l'hôte
   function setG(o, cid) { G = o; G.rng = grng; G.rs = (Date.now() ^ (Math.random() * 1e9)) | 0; G.multi = true; G.info = roundInfo(G.round); G.me = G.players.find(p => p.cid === cid) || null; return G; }
   function recount() { SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; }); G.players.forEach(p => { if (p.dead) return; owned(p).forEach(x => { if (!LINES[x.l].multi) G.pool[pk(x.l)] = Math.max(0, G.pool[pk(x.l)] - Math.pow(3, x.rk - 1)); }); if (p.ratt == null) p.shop.forEach(k => { if (k != null) G.pool[k] = Math.max(0, G.pool[k] - 1); }); }); }
-  function applyState(p, st) { ["board", "bench", "items", "gold", "lvl", "xp", "shop", "badges", "free", "hero", "ratt", "ch1", "ch2", "orbs", "lock"].forEach(k => { if (st[k] !== undefined) p[k] = st[k]; }); p.choices = []; p.evos = []; }
+  function applyState(p, st) { ["board", "bench", "items", "gold", "lvl", "xp", "shop", "badges", "free", "hero", "ratt", "ch1", "ch2", "orbs", "lock", "unl", "s3"].forEach(k => { if (st[k] !== undefined) p[k] = st[k]; }); p.choices = []; p.evos = []; }
   const pick = (L, R) => L[Math.floor(R() * L.length)];
   const shuf = (L, R) => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
   const newPlayer = (id, name, bot) => ({ id, name, bot, hp: 100, gold: 0, lvl: 1, xp: 0, board: [], bench: Array(9).fill(null), items: [], shop: [], streak: 0, badges: [], choices: [], dead: false, place: 0, free: 0, last: null });
@@ -394,6 +684,8 @@
     SHOP.forEach(l => { G.pool[l.k] = POOLN[CI(l.c)]; });
     H.slice(0, 8).forEach((h, i) => { const p = newPlayer(i, h.name, false); p.cid = h.cid || null; p.av = MON[h.av || o.av] ? (h.av || o.av) : AVK[0]; G.players.push(p); });
     for (let i = G.players.length; i < 8; i++) { const p = newPlayer(i, names[i - 1], true); p.ai = G.diff < 1 ? 0 : 5; p.av = pick(AVK, grng) + (grng() < .12 ? "s" : ""); if (!MON[p.av]) p.av = AVK[0]; G.players.push(p); }
+    // set 3 : paliers des 3 améliorations de la partie, et un Pokémon de coût 1 offert à chacun
+    if (R3) { G.agT = pick(AGPAT, grng); G.players.forEach(p => { p.unl = {}; s3s(p); const L = SHOP.filter(l => l.c === 1 && !l.lock && G.pool[l.k] > 0); if (L.length) { const l = pick(L, grng); G.pool[l.k]--; addUnit(p, l.k); p.gift = l.k; } }); }
     G.me = G.players.find(p => o.me && p.cid === o.me) || G.players[0]; roundStart(); return G;
   }
   // manches : 3 combats sauvages, puis des étapes de 6 (5 combats entre joueurs, puis un boss)
@@ -404,7 +696,10 @@
     if (p.ratt != null) { p.shop = Array(5).fill(p.ratt); return; }
     p.shop.forEach(k => { if (k != null) G.pool[k]++; }); p.shop = [];
     const od = ODDS[p.lvl - 1];
-    for (let i = 0; i < 5; i++) { let r = G.rng() * 100, c = 0; while (c < 5 && r >= od[c]) { r -= od[c]; c++; } let L = []; for (let cc = c; cc >= 0 && !L.length; cc--) SHOP.forEach(l => { if (l.c === CT[cc]) for (let n = 0; n < G.pool[l.k]; n++) L.push(l.k); }); if (!L.length) { p.shop.push(null); continue; } const k = pick(L, G.rng); G.pool[k]--; p.shop.push(k); }
+    for (let i = 0; i < 5; i++) { let r = G.rng() * 100, c = 0; while (c < 5 && r >= od[c]) { r -= od[c]; c++; } let L = []; for (let cc = c; cc >= 0 && !L.length; cc--) SHOP.forEach(l => { if (l.c === CT[cc] && isUnl(p, l.k)) for (let n = 0; n < G.pool[l.k]; n++) L.push(l.k); }); if (!L.length) { p.shop.push(null); continue; } const k = pick(L, G.rng); G.pool[k]--; p.shop.push(k); }
+    // une unité tout juste débloquée arrive dans la boutique suivante
+    // (les plus chères attendent que le joueur ait le niveau : 5 pour un coût 4, 7 pour un coût 5, 9 pour un coût 7)
+    if (p.s3 && p.s3.g.length) { const rdy = p.s3.g.filter(k => p.lvl >= ({ 4: 5, 5: 7, 7: 9 }[LINES[k].c] || 1)).slice(0, 2); p.s3.g = p.s3.g.filter(k => !rdy.includes(k)); rdy.forEach((k, i) => { if (G.pool[k] <= 0) return; if (p.shop[i] != null) G.pool[p.shop[i]]++; p.shop[i] = k; G.pool[k]--; }); }
   }
   const heroK = (p, k) => p.hero && p.hero[k] != null ? p.hero[k] : k;
   const giveBack = x => { if (!LINES[x.l].multi) G.pool[pk(x.l)] += Math.pow(3, x.rk - 1); };
@@ -426,29 +721,29 @@
     if (full && !pair) { const f = freeCell(p, !!RANGED[l.role]); p.board.push({ l: k, rk: 1, it: [], r: f[0], c: f[1] }); }
     else if (full) { const x = { l: k, rk: 1, it: [], r: 0, c: 0 }; p.bench.push(x); merge(p); p.bench = p.bench.filter((b, j) => j < 9 || b).slice(0, 9); while (p.bench.length < 9) p.bench.push(null); }
     else { p.bench[p.bench.indexOf(null)] = { l: k, rk: 1, it: [], r: 0, c: 0 }; merge(p); }
-    return true;
+    ulCheck(p); return true;
   }
   const sellVal = x => { const c = LINES[x.l].c, n = Math.pow(3, x.rk - 1); return x.rk === 1 ? c : c * n - 1; };
-  function sell(p, x) { p.items.push(...x.it); x.it = []; if (x.champ) { p.items.push("champ"); x.champ = false; } const bi = p.board.indexOf(x); if (bi >= 0) p.board.splice(bi, 1); else { const i = p.bench.indexOf(x); if (i < 0) return; p.bench[i] = null; } p.gold += sellVal(x); giveBack(x); }
+  function sell(p, x) { if (R3) { const s = s3s(p), w = LINES[pk(x.l)].ids[0]; s.sold[w] = Math.max(s.sold[w] || 0, x.rk); } p.items.push(...x.it); x.it = []; if (x.champ) { p.items.push("champ"); x.champ = false; } const bi = p.board.indexOf(x); if (bi >= 0) p.board.splice(bi, 1); else { const i = p.bench.indexOf(x); if (i < 0) return; p.bench[i] = null; } p.gold += sellVal(x); giveBack(x); ulCheck(p); }
   function addXp(p, v) { if (p.lvl >= 9) return; p.xp += v; while (p.lvl < 9 && p.xp >= XPN[p.lvl - 1]) { p.xp -= XPN[p.lvl - 1]; p.lvl++; } if (p.lvl >= 9) p.xp = 0; }
-  function buyXp(p) { if (p.gold < 4 || p.lvl >= 9) return false; p.gold -= 4; addXp(p, 4); return true; }
-  function reroll(p) { if (p.free > 0) p.free--; else { if (p.gold < 2) return false; p.gold -= 2; } rollShop(p); return true; }
-  const income = (p, ri) => { const base = ri < 4 ? Math.min(5, 2 + ri) : 5, s = Math.abs(p.streak); return base + Math.min(p.badges.includes("bank") ? 7 : 5, Math.floor(p.gold / 10)) + (s >= 5 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0) + (p.badges.includes("pearl") ? 1 : 0); };
+  function buyXp(p) { if (p.lvl >= 9) return false; if (p.badges.includes("a_cruel")) { if (p.hp <= 3) return false; p.hp -= 3; } else { if (p.gold < 4) return false; p.gold -= 4; } addXp(p, 4); ulCheck(p); return true; }
+  function reroll(p) { if (p.free > 0) p.free--; else { if (p.gold < 2) return false; p.gold -= 2; if (p.badges.includes("a_ticket") && G.rng() < .4) p.gold += 2; } if (R3) { const s = s3s(p); s.rr++; s.rrR++; ulCheck(p); } rollShop(p); return true; }
+  const income = (p, ri) => { const base = ri < 4 ? Math.min(5, 2 + ri) : 5, s = Math.abs(p.streak); return base + Math.min(p.badges.includes("a_hedge") ? 8 : p.badges.includes("bank") ? 7 : 5, Math.floor(p.gold / 10)) + (s >= 5 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0) + (p.badges.includes("pearl") ? 1 : 0); };
   // objets
   function equip(p, x, id) {
     const I = ITEM[id]; if (!I || I.anvil) return false;
     if (I.use === "champ") { if (x.champ) return false; x.champ = true; return true; }
     if (I.use) { if (x.rk >= maxRk(LINES[x.l])) return false; const was = formId(LINES[x.l], x.rk); x.rk++; evoBy(x); (p.evos = p.evos || []).push({ x, from: was, to: formId(LINES[x.l], x.rk) }); return true; }
-    if (I.comp) { const j = x.it.findIndex(o => ITEM[o].comp); if (j >= 0) { x.it[j] = RECIPE[[x.it[j], id].sort().join("+")]; return true; } }
+    if (I.comp) { const j = x.it.findIndex(o => ITEM[o].comp); if (j >= 0) { x.it[j] = RECIPE[[x.it[j], id].sort().join("+")]; if (R3) s3s(p).cr++; return true; } }
     if (x.it.length >= 3) return false; x.it.push(id); return true;
   }
   function takeItems(p, x) { if (!x.it.length) return false; p.items.push(...x.it); x.it = []; return true; }
-  function craft(p, i, j) { const a = p.items[i], b = p.items[j]; if (i === j || !a || !b || !ITEM[a].comp || !ITEM[b].comp) return null; const f = RECIPE[[a, b].sort().join("+")]; p.items = p.items.filter((_, k) => k !== i && k !== j); p.items.push(f); return f; }
+  function craft(p, i, j) { const a = p.items[i], b = p.items[j]; if (i === j || !a || !b || !ITEM[a].comp || !ITEM[b].comp) return null; const f = RECIPE[[a, b].sort().join("+")]; p.items = p.items.filter((_, k) => k !== i && k !== j); p.items.push(f); if (R3) { s3s(p).cr++; ulCheck(p); } return f; }
   function fillBoard(p) { while (p.board.length < cap(p) && p.bench.some(Boolean)) { let j = p.bench.findIndex(x => x && !p.board.some(b => b.l === x.l)); if (j < 0) j = p.bench.findIndex(Boolean); const x = p.bench[j], f = freeCell(p, !!RANGED[LINES[x.l].role]); p.bench[j] = null; x.r = f[0]; x.c = f[1]; p.board.push(x); } }
-  function giveItem(p, x, idx) { const id = p.items[idx]; if (id == null || !equip(p, x, id)) return false; p.items.splice(idx, 1); return true; }
+  function giveItem(p, x, idx) { const id = p.items[idx]; if (id == null || !equip(p, x, id)) return false; p.items.splice(idx, 1); ulCheck(p); return true; }
   function openAnvil(p, idx) { const I = ITEM[p.items[idx]]; if (!I || !I.anvil) return false; p.items.splice(idx, 1); p.choices.unshift({ k: "anvil", kind: I.anvil, opts: shuf(I.anvil === "comp" ? COMPK : I.anvil === "art" ? ARTK : FULLK, G.rng).slice(0, I.anvil === "full" ? 4 : 3) }); return true; }
   // carrousel : un Pokémon de plus que de joueurs, chacun tient un objet, le joueur le plus mal en point choisit d'abord
-  function mkCar() { const inf = G.info, alive = G.players.filter(p => !p.dead), cs = inf.st <= 2 ? [1, 2, 3] : inf.st === 3 ? [2, 3, 4] : [3, 4, 5], L = shuf(SHOP.filter(l => cs.includes(l.c) && G.pool[l.k] > 0), G.rng).slice(0, Math.min(9, alive.length + 1)), key = {}; alive.forEach(p => { key[p.id] = p.hp + G.rng() * .5; });
+  function mkCar() { const inf = G.info, alive = G.players.filter(p => !p.dead), cs = inf.st <= 2 ? [1, 2, 3] : inf.st === 3 ? [2, 3, 4] : [3, 4, 5], L = shuf(SHOP.filter(l => cs.includes(l.c) && !l.lock && G.pool[l.k] > 0), G.rng).slice(0, Math.min(9, alive.length + 1)), key = {}; alive.forEach(p => { key[p.id] = p.hp + G.rng() * .5; });
     return { opts: L.map(l => ({ l: l.k, it: pick(inf.st >= 4 ? FULLK : COMPK, G.rng), by: null })), order: alive.slice().sort((a, b) => key[a.id] - key[b.id]).map(p => p.id), turn: 0, done: !L.length }; }
   function carPick(pid, i) { const C = G.car; if (!C || C.done || C.order[C.turn] !== pid) return false; const o = C.opts[i]; if (!o || o.by != null) return false; const p = G.players.find(q => q.id === pid); o.by = pid; if (G.pool[o.l] > 0) G.pool[o.l]--; if (!addUnit(p, o.l, [o.it])) p.items.push(o.it); C.turn++; if (C.turn >= C.order.length || !C.opts.some(x => x.by == null)) C.done = true; return true; }
   function carBot(pid) { const C = G.car, p = G.players.find(q => q.id === pid), free = C.opts.map((o, i) => [o, i]).filter(([o]) => o.by == null); if (!free.length) { C.done = true; return -1; } const own = free.filter(([o]) => owned(p).some(x => x.l === o.l)); let best = (own.length ? own : free).sort((a, b) => LINES[b[0].l].c - LINES[a[0].l].c)[0];
@@ -458,6 +753,7 @@
   function takeBadge(p, id) {
     if (p.badges.includes(id)) return; p.badges.push(id); const o = BADGE[id][3] || {};
     if (id === "nugget") p.gold += 12; if (id === "tm") for (let i = 0; i < 2; i++) p.items.push(pick(COMPK, G.rng)); if (id === "candy") addXp(p, 10); if (id === "heal") p.hp = Math.min(100, p.hp + 12); if (id === "forge") p.items.push("anvil_full"); if (id === "relic") p.items.push("anvil_art"); if (id === "reroll") p.free += 4; if (id === "pearl") p.gold += 4;
+    if (R3) s3Take(p, id);
     if (o.hero) { const vk = VAR[o.hero], bk = LINES[vk].base; (p.hero = p.hero || {})[bk] = vk; owned(p).forEach(x => { if (x.l === bk) x.l = vk; }); if (LINES[vk].multi) { p.shop.forEach(k => { if (k != null) G.pool[k]++; }); p.ratt = bk; p.shop = Array(5).fill(bk); } merge(p); }
   }
   function ligueCheck(p) { const t = tier("ligue", traitsOf(p.board, p.badges).ligue || 0); let n = 0; if (t >= 0 && !p.ch1) { p.ch1 = 1; p.items.push("champ"); n++; } if (t >= 2 && !p.ch2) { p.ch2 = 1; p.items.push("champ"); n++; } return n; }
@@ -473,11 +769,12 @@
     G.players.forEach(p => {
       if (p.dead) return;
       if (G.round > 0) { p.gold += income(p, G.round); addXp(p, 2 + (p.badges.includes("bell") ? 2 : 0)); owned(p).forEach(x => x.it.forEach(id => { if (id === "egg") addXp(p, 2); if (id === "nugget") p.gold++; })); } else p.gold = 2;
-      p.free = p.badges.includes("ball") ? 1 : 0; if (!p.lock || p.bot) rollShop(p);
-      if (BADGER.includes(G.round)) { const all = Object.keys(BADGE).filter(b => !p.badges.includes(b) && badgeOK(p, b)), her = all.filter(b => BADGE[b][3] && BADGE[b][3].hero), rest = shuf(all.filter(b => !her.includes(b)), G.rng); p.choices.push({ k: "badge", opts: her.length && G.rng() < .6 ? [pick(her, G.rng)].concat(rest.slice(0, 2)) : rest.slice(0, 3) }); }
+      p.free = p.badges.includes("ball") ? 1 : 0; if (R3) s3Round(p); if (!p.lock || p.bot) rollShop(p);
+      if (R3 && BADGER.includes(G.round)) { const tn = (G.agT || [2, 2, 2])[BADGER.indexOf(G.round)]; p.choices.push({ k: "badge", tier: tn, rr: 1, opts: s3Offer(p, tn) }); }
+      else if (BADGER.includes(G.round)) { const all = Object.keys(BADGE).filter(b => !p.badges.includes(b) && badgeOK(p, b)), her = all.filter(b => BADGE[b][3] && BADGE[b][3].hero), rest = shuf(all.filter(b => !her.includes(b)), G.rng); p.choices.push({ k: "badge", opts: her.length && G.rng() < .6 ? [pick(her, G.rng)].concat(rest.slice(0, 2)) : rest.slice(0, 3) }); }
       if (p.bot) ligueCheck(p);
       if (p.bot) for (let k = p.items.length - 1; k >= 0; k--) if (ITEM[p.items[k]].anvil) { openAnvil(p, k); }
-      if (p.bot) { while (p.choices.length) choose(p, botPick(p)); botTurn(p); }
+      if (p.bot) { while (p.choices.length) choose(p, botPick(p)); botTurn(p); if (R3) ulCheck(p); }
     });
     G.car = inf.safari ? mkCar() : null;
   }
@@ -490,6 +787,7 @@
     if (c.k !== "badge") return Math.floor(G.rng() * c.opts.length);
     const T = traitsOf(p.board, p.badges), U = owned(p), sc = b => { const o = BADGE[b][3] || {}; if (o.hero) return 9; if (b.slice(0, 4) === "emb_") { const k = b.slice(4), n = T[k] || 0; return SYNT[k].includes(n + 1) ? 10 : n ? 4 : 1; }
       if (b === "macho") return 12;
+      if (R3) { if (/^a_(gold|hedge|lvl|trade|ticket|egg|patient|comp|spoils)/.test(b)) return G.round < 10 ? 6.5 : 3; if (/^a_unl/.test(b)) return 6; if (["a_none", "a_cruel", "a_pandora", "a_exile"].includes(b)) return 1.5; if (b === "a_tailor") return 9; if (BADGE[b][3] && BADGE[b][3].t === 3) return 7; return 5.5; }
       const role = { tankb: ["tank"], fightb: ["fighter", "assassin"], shootb: ["marksman"], castb: ["caster"] }[b]; if (role) return p.board.filter(x => role.includes(LINES[x.l].role)).length * 2.2;
       if (b === "small") return U.filter(x => LINES[x.l].c <= 2).length * 1.2; if (b === "big") return U.filter(x => LINES[x.l].c >= 4).length * 2;
       if (["nugget", "bank", "bell", "candy", "winner", "loser", "ball", "pearl"].includes(b)) return G.round < 10 ? 6 : 2.5; if (b === "macho") return 8; if (b === "heal") return p.hp < 50 ? 8 : 2; return 5; };
@@ -597,7 +895,7 @@
     p.evos = [];
   }
   // ---------- déroulement d'une manche ----------
-  const teamOf = p => mkTeam(p.board.map(x => ({ l: x.l, rk: x.rk, it: x.it.slice(), r: x.r, c: x.c, champ: !!x.champ, ref: x })), p.badges, G.info.st);
+  const teamOf = p => mkTeam(p.board.map(x => ({ l: x.l, rk: x.rk, it: x.it.slice(), r: x.r, c: x.c, champ: !!x.champ, ref: x })), p.badges, G.info.st, { lvl: p.lvl, bn: p.bench.filter(Boolean).length, php: p.hp, tide: p.s3 ? p.s3.tide : 0 });
   function pveTeam(inf) {
     const U = [], put = (id, n, o) => { for (let i = 0; i < n; i++) U.push(Object.assign({ wild: id, r: 0, c: 0 }, o)); };
     if (inf.boss != null) { const B = G.boss || SET.boss.facile[0], i = Math.min(inf.boss, BHP.length - 1), m = 1 + Math.max(0, inf.boss - (BHP.length - 1)) * .35; put(B.id, 1, { boss: 1, hp: Math.round(BHP[i] * m), atk: BAT[i] * m, rg: ["line", "aoe", "chain", "sleep", "dot"].includes(B.mv[1]) ? 4 : 1, as: .7, mv: B.mv }); put(SET.adds[inf.boss % SET.adds.length], Math.min(3, 1 + (inf.boss >> 1)), { hp: 500 + 250 * inf.st, atk: 40 + 12 * inf.st }); }
@@ -627,6 +925,7 @@
     f.a.gold += S.pay[0]; if (f.b && !f.ghost) f.b.gold += S.pay[1];
     if (S.milk[0] && f.a.hp > 0) f.a.hp = Math.min(100, f.a.hp + S.milk[0]); if (S.milk[1] && f.b && !f.ghost && f.b.hp > 0) f.b.hp = Math.min(100, f.b.hp + S.milk[1]);
     if (!f.b) { f.loot = loot(f.a, inf, S.win === 0); f.a.last.loot = f.loot; }
+    if (R3) { s3After(f.a, f.A, S, 0, S.win === 0, !!f.b); if (f.b && !f.ghost) s3After(f.b, f.B, S, 1, S.win === 1, true); }
   }
   function roundEnd() {
     const before = G.players.filter(p => !p.dead).length; let out = G.players.filter(p => !p.dead && p.hp <= 0).sort((a, b) => a.hp - b.hp);
@@ -638,5 +937,5 @@
   }
   function resolveOthers(mine) { G.fights.forEach(f => { if (f === mine) return; const S = simRun(f.A, f.B, f.seed); f.S = S; resolveFight(f, S); }); }
 
-  W.PokeCore = { SETH, KN, tscore, bestBoard, ustr, AVK, collect, collectAll, LORE, LOREK, MYS, LET, CH, SHOP, VAR, CT, CI, pk, maxRk, heroK, ligueCheck, badgeOK, get boss() { return G && G.boss; }, FULLK, openAnvil, carPick, carBot, carTurn, CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
+  W.PokeCore = { takeBadge, R3, LVREQ, LOCKED, ulProg, ulCheck, isUnl, rerollChoice, s3s, SETH, KN, tscore, bestBoard, ustr, AVK, collect, collectAll, LORE, LOREK, MYS, LET, CH, SHOP, VAR, CT, CI, pk, maxRk, heroK, ligueCheck, badgeOK, get boss() { return G && G.boss; }, FULLK, openAnvil, carPick, carBot, carTurn, CLASSES, CLK, takeItems, craft, fillBoard, nextFoe, SAVEV, ROLE, RANGED, TYPES, TFR, TCOL, effm, EFF, LINES, MON, SET, ITEM, COMPK, ARTK, RECIPE, BADGE, SYN, SYNT, TCNT, formId, monOf, canEvo, statOf, mvDesc, traitsOf, tier, tval, ROWS, COLS, DT, hd, hx, simInit, simRun, step, mkTeam, teamOf, newGame, save, load, setG, strip, recount, applyState, roundInfo, cap, owned, rollShop, merge, buy, sell, sellVal, buyXp, reroll, income, equip, giveItem, choose, prepareFights, resolveFight, resolveOthers, roundEnd, pveTeam, freeCell, XPN, ODDS, get G() { return G; } };
 })();
