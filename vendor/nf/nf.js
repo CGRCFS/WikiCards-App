@@ -22,6 +22,8 @@
   const thumb = c => `<img src="${esc(th(c.img))}" onerror="this.onerror=null;this.src='${esc(c.img)}'" alt="${esc(c.nom || "")}" decoding="async" draggable="false">`;
   const pre = (src, max) => new Promise(r => { if (!src) return r(); const i = new Image(); i.onload = i.onerror = () => r(); i.src = src; setTimeout(r, max || 2500); });
   const own = r => (S.st.rar[r] || { own: 0 }).own, tot = r => (S.st.rar[r] || { tot: 0 }).tot;
+  // Secrètes et Ultra Secrètes : le total reste caché (« ? ») tant qu'on ne les a pas toutes ; une fois tout obtenu, on affiche le vrai nombre
+  const fin = r => tot(r) > 0 && own(r) >= tot(r), totS = r => fin(r) ? tot(r) : "?";
 
   /* ---------- ouverture / fermeture ---------- */
   async function open(api) {
@@ -80,7 +82,7 @@
       <div class="nf-packs">${col("classique")}${col("prestige")}${leg ? col("legendaire") : col("completion")}</div>
       <div class="nf-bars"><div class="nf-all"><span>Collection</span><i><u style="width:${all ? got / all * 100 : 0}%"></u></i><b>${got} / ${all}</b></div>
         ${RO.slice(0, 4).map(r => `<div class="nf-bar r-${r}"><span>${RN[r]}</span><i><u style="width:${tot(r) ? own(r) / tot(r) * 100 : 0}%"></u></i><b>${own(r)}/${tot(r)}</b></div>`).join("")}
-        <div class="nf-bar r-secrete"><span>Secrète</span><i><u style="width:${own("secrete") ? 100 : 0}%;opacity:.35"></u></i><b>${own("secrete")}/?</b></div></div>
+        <div class="nf-bar r-secrete"><span>Secrète</span><i><u style="width:${own("secrete") ? 100 : 0}%;opacity:${fin("secrete") ? 1 : .35}"></u></i><b>${own("secrete")}/${totS("secrete")}</b></div></div>
       <div class="nf-row"><button class="nf-b" data-act="book">📖 Collection</button><button class="nf-b" data-act="favs">★ Favoris</button></div>
       <p class="nf-keys">Espace : paquet Classique · P : Prestige · ${leg ? "L : Légendaire" : "K : Complétion"} · C : Collection</p></div>
       <button class="nf-bug" data-act="bug" title="Aide">?</button>`, theme() ? "nf-" + theme() : "");
@@ -168,7 +170,7 @@
     const series = (S.st.series || ["1"]).slice().sort(), fav = which === "favs";
     view("book", `<div class="nf-top"><button class="nf-x" data-act="back">‹ Menu</button><span class="nf-ecl"><b>${S.st.eclats}</b> ✦ éclats</span></div>
       <div class="nf-tabs">${series.map(s => `<button class="${which === s ? "on" : ""}" data-tab="${s}">${roman(s)}</button>`).join("")}<button class="${fav ? "on" : ""}" data-tab="favs">★ Favoris</button></div>
-      ${fav ? `<p class="nf-hint">${cards.length ? "Fais glisser une carte pour changer sa place." : "Aucun favori : agrandis une carte dans la Collection pour l'ajouter."}</p>` : `<div class="nf-chips">${RO.filter(r => tot(r) && (r !== "secrete" && r !== "ultra_secrete" || own(r))).map(r => `<button class="nf-rchip r-${r}" data-jump="${r}"><i></i>${RN[r]} <b>${own(r)}/${r === "secrete" || r === "ultra_secrete" ? "?" : tot(r)}</b></button>`).join("")}<button class="nf-rchip tog ${S.miss ? "on" : ""}" data-act="miss">Manquantes seulement</button></div>`}
+      ${fav ? `<p class="nf-hint">${cards.length ? "Fais glisser une carte pour changer sa place." : "Aucun favori : agrandis une carte dans la Collection pour l'ajouter."}</p>` : `<div class="nf-chips">${RO.filter(r => tot(r) && (r !== "secrete" && r !== "ultra_secrete" || own(r))).map(r => `<button class="nf-rchip r-${r}" data-jump="${r}"><i></i>${RN[r]} <b>${own(r)}/${r === "secrete" || r === "ultra_secrete" ? totS(r) : tot(r)}</b></button>`).join("")}<button class="nf-rchip tog ${S.miss ? "on" : ""}" data-act="miss">Manquantes seulement</button></div>`}
       <div class="nf-book"><button class="nf-turn" data-turn="-1" aria-label="Page précédente">‹</button><div class="nf-pages" id="nf-pages"></div><button class="nf-turn" data-turn="1" aria-label="Page suivante">›</button></div>
       <div class="nf-bfoot"><span class="nf-pnum" id="nf-pnum"></span>${fav ? "" : `<button class="nf-b small gold" data-act="recycle">♻ Recycler les doubles${S.st.dups ? ` (+${S.st.dups} ✦)` : ""}</button><button class="nf-link" data-act="reset">réinitialiser cette série</button>`}</div>`, !fav && theme() ? "nf-" + theme() : "");
     filter(); drawPages(0);
