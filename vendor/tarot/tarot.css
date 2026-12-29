@@ -64,8 +64,8 @@
 .trt .card{pointer-events:none;cursor:inherit}
 .trt .card .fav{display:none}
 .trt .nsfw-tag{pointer-events:auto}
-/* tirage simplifié : la lame comme une vraie carte de tarot, plus étroite, l'image seule */
-.is-simple .trt-lame{aspect-ratio:7/12}
+/* tirages sans pack : la lame comme une vraie carte de tarot, plus étroite, l'image seule */
+.is-classic .trt-lame{aspect-ratio:7/12}
 .trt-plain{display:block;width:100%;aspect-ratio:7/12;border-radius:6%;background:#efe6cf center/cover no-repeat;border:1px solid rgba(217,180,91,.7);box-shadow:0 6px 18px rgba(0,0,0,.5)}
 /* la carte du pack, glissée sur le bas de la lame */
 .trt-dock{width:80%;align-self:flex-end;aspect-ratio:5/7;margin-top:-46%;position:relative;z-index:1;border-radius:7%;border:1.5px dashed rgba(217,180,91,.45);background:rgba(13,10,28,.72);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mist);font-size:.72rem;line-height:1.25;transform:rotate(3deg);transition:border-color .15s,background .15s}

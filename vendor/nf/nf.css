@@ -252,3 +252,7 @@
  .nf-grid10{grid-template-columns:repeat(5,1fr)}.nf-znav{display:none}
 }
 @media (prefers-reduced-motion:reduce){.nf-rays,.nf-crit,.nf-tear::before,.nf-pack.big,.nf-glare{animation:none!important}}
+/* la lune et les bestioles passent au-dessus du menu : la règle générale « .nf>* » les ramenait dessous, et le menu prenait leurs clics */
+.nf>.nf-fauna{z-index:3}
+.nf>.nf-moon{z-index:3}
+.nf.nf-fall>.nf-moon{z-index:20}

@@ -2,7 +2,7 @@
    On choisit un thème (ou on écrit sa question), 5 lames sont tirées face cachée (les 78 cartes de la catégorie « tarot »),
    on ouvre un vrai pack de sa réserve, on pose une carte du pack sur chaque lame, puis les lames se retournent et Claude
    écrit la lecture. En tirage classique, pas de pack : on retourne les lames et elles parlent seules. En tirage simplifié,
-   pas de pack non plus, seulement les 22 arcanes majeurs, montrés comme de vraies cartes de tarot (l'image seule).
+   pas de pack non plus, et seulement les 22 arcanes majeurs. Sans pack, les lames sont de vraies cartes de tarot (l'image seule).
    Tout se décide sur le serveur (supabase/202_tarot.sql) : ce fichier ne fait qu'afficher. */
 (function (W) {
   "use strict";
@@ -16,9 +16,9 @@
   // texte de la lecture : seulement du gras, de l'italique et des paragraphes (un titre en gras seul sur sa ligne reste collé à son paragraphe)
   const md = t => esc(t).replace(/(\*\*[^*\n]+\*\*)[ \t]*\n{2,}/g, "$1\n").split(/\n{2,}/).map(p => `<p>${p.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\*([^*]+)\*/g, "<i>$1</i>").replace(/\n/g, "<br>")}</p>`).join("");
   const card = (id, shiny) => { const c = C.byId.get(id); return c ? C.cardHTML(c, !!shiny) : `<div class="trt-miss">?</div>`; };
-  // tirage simplifié : la lame est montrée comme une vraie carte de tarot, l'image seule, sans le cadre Wiki Cards
+  // sans pack (classique ou simplifié) : la lame est montrée comme une vraie carte de tarot, l'image seule ; le cadre Wiki Cards ne sert qu'aux tirages avec pack
   const plain = id => { const c = C.byId.get(id); return c && c.img ? `<span class="trt-plain" role="img" aria-label="${esc(c.name)}" style="background-image:url('${String(c.img).replace(/['\\\n]/g, "")}')"></span>` : card(id); };
-  const face = (d, id) => d.simple ? plain(id) : card(id);
+  const face = (d, id) => d.classic ? plain(id) : card(id);
   const MODES = ["pack", "classic", "simple"];
   const nameOf = id => { const c = C.byId.get(id); return c ? c.name : "Carte"; };
   const lameName = id => nameOf(id).replace(/^[0IVXL]+ · /, "");
