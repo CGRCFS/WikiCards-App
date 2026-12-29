@@ -1,6 +1,7 @@
 /* Tarot de Wiki Cards.
-   On choisit un thème, 5 lames sont tirées face cachée (les 78 cartes de la catégorie « tarot »), on ouvre un vrai pack
-   de sa réserve, on pose une carte du pack sur chaque lame, puis les lames se retournent et Claude écrit la lecture.
+   On choisit un thème (ou on écrit sa question), 5 lames sont tirées face cachée (les 78 cartes de la catégorie « tarot »),
+   on ouvre un vrai pack de sa réserve, on pose une carte du pack sur chaque lame, puis les lames se retournent et Claude
+   écrit la lecture. En tirage classique, pas de pack : on retourne les lames et elles parlent seules.
    Tout se décide sur le serveur (supabase/202_tarot.sql) : ce fichier ne fait qu'afficher. */
 (function (W) {
   "use strict";
@@ -11,8 +12,8 @@
   const rpc = async (fn, args) => { const { data, error } = await C.DB.rpc(fn, args || {}); if (error) throw new Error(C.cleanErr(error)); return data; };
   const sfx = n => { try { C.SFX && C.SFX.play(n); } catch (_) {} };
   const BACK = `<svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><rect x="4" y="4" width="92" height="132" rx="4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="7.5" y="7.5" width="85" height="125" rx="3" fill="none" stroke="currentColor" stroke-width=".4" opacity=".7"/><g stroke="currentColor" fill="none" stroke-width=".8"><circle cx="50" cy="70" r="21"/><circle cx="50" cy="70" r="13.5" opacity=".6"/><path d="M50 41 54 64 77 70 54 76 50 99 46 76 23 70 46 64Z" fill="currentColor" fill-opacity=".16"/><path d="M36 56 64 84M64 56 36 84" opacity=".45"/></g><g fill="currentColor"><circle cx="50" cy="70" r="2.3"/><path d="M50 17a7 7 0 1 0 6 10.500a5.600 5.600 0 1 1-6-10.500Z"/><path d="M50 123a7 7 0 1 1-6-10.500a5.600 5.600 0 1 0 6 10.500Z"/><path d="M16 14l1.200 3.300 3.300 1.200-3.300 1.200L16 23l-1.200-3.300-3.300-1.200 3.300-1.200Z"/><path d="M84 14l1.200 3.300 3.300 1.200-3.300 1.200L84 23l-1.200-3.300-3.300-1.200 3.300-1.200Z"/><path d="M16 117l1.200 3.300 3.300 1.200-3.300 1.200L16 126l-1.200-3.300-3.300-1.200 3.300-1.200Z"/><path d="M84 117l1.200 3.300 3.300 1.200-3.300 1.200L84 126l-1.200-3.300-3.300-1.200 3.300-1.200Z"/></g></svg>`;
-  // texte de la lecture : seulement du gras, de l'italique et des paragraphes
-  const md = t => esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\*([^*]+)\*/g, "<i>$1</i>").replace(/\n/g, "<br>")}</p>`).join("");
+  // texte de la lecture : seulement du gras, de l'italique et des paragraphes (un titre en gras seul sur sa ligne reste collé à son paragraphe)
+  const md = t => esc(t).replace(/(\*\*[^*\n]+\*\*)[ \t]*\n{2,}/g, "$1\n").split(/\n{2,}/).map(p => `<p>${p.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\*([^*]+)\*/g, "<i>$1</i>").replace(/\n/g, "<br>")}</p>`).join("");
   const card = (id, shiny) => { const c = C.byId.get(id); return c ? C.cardHTML(c, !!shiny) : `<div class="trt-miss">?</div>`; };
   const nameOf = id => { const c = C.byId.get(id); return c ? c.name : "Carte"; };
   const lameName = id => nameOf(id).replace(/^[0IVXL]+ · /, "");
@@ -24,6 +25,7 @@
     o.innerHTML = `<div class="trt-top"><b class="trt-title">🔮 Tarot</b><span class="trt-sp"></span><button type="button" class="btn ghost" data-a="hist" hidden>📜 Mes tirages</button><button type="button" class="btn ghost" data-a="close">Fermer</button></div><div class="trt-body"><p class="trt-wait">Les cartes se mélangent…</p></div>`;
     document.body.append(o); document.documentElement.style.overflow = "hidden";
     o.addEventListener("click", onClick);
+    o.addEventListener("submit", e => { e.preventDefault(); const q = ($("#trt-q") || {}).value || ""; if (q.trim().length < 3) { C.toast("Écris d'abord ta question."); return; } start("libre", q); });
   }
   const body = h => { $(".trt-body").innerHTML = h; $(".trt-body").scrollTop = 0; o.scrollTop = 0; if (C.fit) C.fit(o); };
   const histBtn = () => { const b = $('[data-a="hist"]'); b.hidden = !(S.st && S.st.n > 0) || S.step === "hist"; b.textContent = `📜 Mes tirages${S.st && S.st.n ? ` (${S.st.n})` : ""}`; };
@@ -32,14 +34,24 @@
   /* ---------- Choix du thème ---------- */
   function menu() {
     S.step = "menu"; S.d = null; RUN++; histBtn();
-    const n = S.st.packs | 0;
+    const n = S.st.packs | 0, cl = !!S.classic, off = !cl && n < 1;
     body(`<div class="trt-menu">
-      <p class="trt-lead">Choisis ce que tu veux demander aux cartes. Cinq lames sont tirées face cachée, tu ouvres un pack, puis tu poses une carte sur chaque lame : c'est elle qui donnera sa couleur au message.</p>
-      <div class="trt-themes">${S.st.themes.map(t => `<button type="button" class="trt-th" data-a="theme" data-k="${esc(t.k)}"${n < 1 ? " disabled" : ""}><span class="trt-thi">${esc(t.ic)}</span><b>${esc(t.n)}</b><small>${esc(t.d || "")}</small></button>`).join("")}</div>
-      <p class="trt-note">${n < 1 ? "Il te faut au moins un pack en réserve pour tirer les cartes : reviens quand ta réserve s'est remplie." : `Chaque tirage ouvre un vrai pack de ta réserve (${n} en réserve) : ses 5 cartes rejoignent ta collection.`}</p>
+      <div class="trt-modes" role="group" aria-label="Type de tirage">
+        <button type="button" class="trt-mode" data-a="mode" data-m="0" aria-pressed="${!cl}"><b>🎴 Avec un pack</b><small>Tu ouvres un pack et tu poses une carte sur chaque lame</small></button>
+        <button type="button" class="trt-mode" data-a="mode" data-m="1" aria-pressed="${cl}"><b>🌙 Tirage classique</b><small>Les cinq lames seules, sans pack</small></button>
+      </div>
+      <p class="trt-lead">${cl ? "Choisis ce que tu veux demander aux cartes. Cinq lames sont tirées face cachée, puis tu les retournes : elles parlent seules, comme dans un tirage de tarot classique."
+        : "Choisis ce que tu veux demander aux cartes. Cinq lames sont tirées face cachée, tu ouvres un pack, puis tu poses une carte sur chaque lame : elle ajoutera sa nuance au message."}</p>
+      <div class="trt-themes">${S.st.themes.map(t => `<button type="button" class="trt-th${t.k === "libre" && S.ask ? " on" : ""}" data-a="${t.k === "libre" ? "ask" : "theme"}" data-k="${esc(t.k)}"${off ? " disabled" : ""}><span class="trt-thi">${esc(t.ic)}</span><b>${esc(t.n)}</b><small>${esc(t.d || "")}</small></button>`).join("")}</div>
+      ${S.ask && !off ? `<form class="trt-ask"><label for="trt-q">Ta question, ou le sujet que tu veux éclairer</label><div><input id="trt-q" type="text" maxlength="140" autocomplete="off" placeholder="Ex. : Dois-je accepter ce nouveau poste ?" value="${esc(S.q || "")}"><button type="submit" class="btn">Tirer les cartes</button></div></form>` : ""}
+      <p class="trt-note">${cl ? "Tirage classique : aucun pack n'est ouvert, ta réserve ne bouge pas."
+        : off ? "Il te faut au moins un pack en réserve pour ce tirage. En attendant, le tirage classique se fait sans pack."
+        : `Ce tirage ouvre un vrai pack de ta réserve (${n} en réserve) : ses 5 cartes rejoignent ta collection.`}</p>
       <p class="trt-note">Le tarot est un jeu. Les lames gardent leur sens traditionnel, mais ce qu'elles racontent n'est ni une prédiction ni un conseil médical ou financier.</p>
     </div>`);
+    if (S.ask && !off) { const q = $("#trt-q"); if (q) { q.focus(); q.addEventListener("input", () => { S.q = q.value; }); } }
   }
+  function setMode(m) { S.classic = !!m; try { localStorage.setItem("wc-trt-mode", m ? "1" : "0"); } catch (_) {} menu(); }
 
   /* ---------- La table : 5 positions, la main, les boutons ---------- */
   function slotHTML(i) {
@@ -49,32 +61,34 @@
       <button type="button" class="trt-lame${up ? " is-up" : ""}${up && lame && lame.r ? " is-rev" : ""}" data-a="lame" data-i="${i}" aria-label="${up && lame ? esc(nameOf(lame.c)) + (lame.r ? ", renversée" : "") : "Lame face cachée, position " + esc(pos[0])}">
         <span class="trt-bk">${BACK}</span><span class="trt-ft">${up && lame ? `<span class="trt-rv">${card(lame.c)}</span>` : ""}</span>
       </button>
-      <div class="trt-dock${wid ? " has" : ""}" data-a="dock" data-i="${i}">${wid ? card(wid, packOf(d, wid).shiny) : `<span>${S.step === "place" ? "Pose une carte ici" : ""}</span>`}</div>
+      ${d.classic ? "" : `<div class="trt-dock${wid ? " has" : ""}" data-a="dock" data-i="${i}">${wid ? card(wid, packOf(d, wid).shiny) : `<span>${S.step === "place" ? "Pose une carte ici" : ""}</span>`}</div>`}
       <div class="trt-cap">${up && lame ? capHTML(lame) : ""}</div>
     </div>`;
   }
   const capHTML = l => `<b>${esc(lameName(l.c))}</b>${l.r ? `<em>renversée</em>` : ""}<small>${esc(l.r ? l.rev : l.up)}</small>`;
   function table() {
     const d = S.d, hand = (d.pack || []).filter(p => !S.place.includes(p.id));
-    const tip = S.step === "deal" ? "Cinq lames t'attendent, face cachée. Ouvre ton pack pour savoir qui les accompagnera."
+    const tip = S.step === "deal" ? (d.classic ? "Cinq lames t'attendent, face cachée. Retourne-les quand tu es prêt." : "Cinq lames t'attendent, face cachée. Ouvre ton pack pour savoir qui les accompagnera.")
       : S.step === "place" ? "Pose chaque carte sur une lame : touche une carte, puis l'emplacement de ton choix."
-      : S.hist ? `Tirage du ${day(d.at)}` : "Touche une lame ou une carte pour la regarder de près.";
-    body(`<div class="trt-table step-${S.step}">
-      <div class="trt-head"><b>${esc(d.theme.ic)} ${esc(d.theme.n)}</b><p class="trt-tip">${esc(tip)}</p></div>
+      : S.hist ? `Tirage du ${day(d.at)}` : SEE(d);
+    body(`<div class="trt-table step-${S.step}${d.classic ? " is-classic" : ""}">
+      <div class="trt-head"><b>${esc(d.theme.ic)} ${esc(d.theme.n)}</b>${d.question ? `<p class="trt-q">« ${esc(d.question)} »</p>` : ""}<p class="trt-tip">${esc(tip)}</p></div>
       <div class="trt-slots">${[0, 1, 2, 3, 4].map(slotHTML).join("")}</div>
       ${S.step === "place" ? `<div class="trt-hand">${hand.map(p => `<button type="button" class="trt-hc${S.sel === p.id ? " sel" : ""}" data-a="pick" data-id="${esc(p.id)}">${card(p.id, p.shiny)}${p.new ? `<i class="trt-new">nouvelle</i>` : ""}<small>${esc(nameOf(p.id))}</small></button>`).join("") || `<p class="trt-tip">Toutes les cartes sont posées. Tu peux encore en reprendre une en la touchant.</p>`}</div>` : ""}
-      <div class="trt-acts">${S.step === "deal" ? `<button type="button" class="btn ghost" data-a="menu">Changer de thème</button><button type="button" class="btn primary trt-go" data-a="pack">🎴 Ouvrir mon pack</button>`
+      <div class="trt-acts">${S.step === "deal" ? `<button type="button" class="btn ghost" data-a="menu">Changer de thème</button>${d.classic ? `<button type="button" class="btn primary trt-go" data-a="flipc">✨ Retourner les lames</button>` : `<button type="button" class="btn primary trt-go" data-a="pack">🎴 Ouvrir mon pack</button>`}`
         : S.step === "place" ? `<button type="button" class="btn ghost" data-a="rand">🎲 Poser au hasard</button><button type="button" class="btn primary trt-go" data-a="reveal"${S.place.every(Boolean) ? "" : " disabled"}>✨ Retourner les lames</button>`
         : S.hist ? `<button type="button" class="btn ghost" data-a="hist">← Mes tirages</button>` : ""}</div>
       <div class="trt-read" id="trt-read">${S.step === "reveal" && d.reading ? readHTML(d) : ""}</div>
     </div>`);
   }
+  const SEE = d => d.classic ? "Touche une lame pour la regarder de près." : "Touche une lame ou une carte pour la regarder de près.";
+  const NONE = () => [null, null, null, null, null];
   const readHTML = d => `<div class="trt-txt">${md(d.reading)}</div>${d.src === "ia" ? `<p class="trt-sign">Lecture écrite par Claude à partir de ton tirage. C'est un jeu, pas une prédiction.</p>` : ""}${S.hist ? "" : `<div class="trt-acts"><button type="button" class="btn primary" data-a="again">Nouveau tirage</button></div>`}`;
 
   /* ---------- Déroulé ---------- */
-  async function start(k) {
+  async function start(k, q) {
     if (S.busy) return; S.busy = 1;
-    try { S.d = await rpc("tarot_start", { p_theme: k }); S.step = "deal"; S.place = [null, null, null, null, null]; S.sel = null; S.shown = 0; S.hist = 0; histBtn(); table(); sfx("swipe"); }
+    try { S.d = await rpc("tarot_start", { p_theme: k, p_classic: !!S.classic, p_question: q || null }); S.ask = 0; S.q = ""; S.step = "deal"; S.place = [null, null, null, null, null]; S.sel = null; S.shown = 0; S.hist = 0; histBtn(); table(); sfx("swipe"); }
     catch (e) { fail(e); }
     S.busy = 0;
   }
@@ -86,6 +100,12 @@
       if (C.onPack) await C.onPack(d.pack);
       S.d = d; S.step = "place"; table(); sfx("open");
     } catch (e) { fail(e); if (b) { b.disabled = false; b.textContent = "🎴 Ouvrir mon pack"; } }
+    S.busy = 0;
+  }
+  async function flipc() {
+    if (S.busy) return; S.busy = 1; const b = $('[data-a="flipc"]'); if (b) b.disabled = true;
+    try { S.d = await rpc("tarot_reveal", { p_id: S.d.id }); S.st.n = (S.st.n | 0) + 1; await play(); }
+    catch (e) { fail(e); if (b) b.disabled = false; }
     S.busy = 0;
   }
   function pick(id) { S.sel = S.sel === id ? null : id; sfx("tick"); table(); }
@@ -114,7 +134,7 @@
   }
   // retourne les lames une à une, puis attend la lecture
   async function play() {
-    const run = ++RUN, d = S.d; S.step = "reveal"; S.shown = 0; S.place = d.ord.slice(); histBtn(); table();
+    const run = ++RUN, d = S.d; S.step = "reveal"; S.shown = 0; S.place = d.ord ? d.ord.slice() : NONE(); histBtn(); table();
     const rd = $("#trt-read"); rd.innerHTML = `<p class="trt-wait">${d.ia === false ? "Les lames se retournent…" : "Claude se penche sur ton tirage…"}</p>`;
     const reading = read(d.id, run);
     await wait(500);
@@ -129,7 +149,7 @@
       await wait(350);
     }
     const r = await reading; if (run !== RUN) return;
-    const tip = $(".trt-tip"); if (tip) tip.textContent = "Touche une lame ou une carte pour la regarder de près.";
+    const tip = $(".trt-tip"); if (tip) tip.textContent = SEE(d);
     if (r) { S.d = Object.assign({}, d, r); rd.innerHTML = readHTML(S.d); rd.classList.add("in"); sfx("legendary"); try { rd.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (_) {} }
     else rd.innerHTML = `<p class="trt-wait">La lecture met du temps à arriver.</p><div class="trt-acts"><button type="button" class="btn primary" data-a="retry">Réessayer</button></div>`;
   }
@@ -153,9 +173,9 @@
     let L = []; try { L = await rpc("tarot_mine"); } catch (e) { fail(e); }
     S.list = L || [];
     body(`<div class="trt-menu"><div class="trt-acts"><button type="button" class="btn ghost" data-a="menu">← Retour</button></div>
-      ${S.list.length ? `<div class="trt-hl">${S.list.map((d, i) => `<button type="button" class="trt-hi" data-a="see" data-n="${i}"><span class="trt-thi">${esc(d.theme.ic)}</span><span><b>${esc(d.theme.n)}</b><small>${esc(day(d.at))} · ${d.cards.map(l => esc(lameName(l.c))).join(", ")}</small></span></button>`).join("")}</div>` : `<p class="trt-note">Tu n'as pas encore de tirage.</p>`}</div>`);
+      ${S.list.length ? `<div class="trt-hl">${S.list.map((d, i) => `<button type="button" class="trt-hi" data-a="see" data-n="${i}"><span class="trt-thi">${esc(d.theme.ic)}</span><span><b>${esc(d.theme.n)}${d.classic ? ` <i>classique</i>` : ""}</b>${d.question ? `<small>« ${esc(d.question)} »</small>` : ""}<small>${esc(day(d.at))} · ${d.cards.map(l => esc(lameName(l.c))).join(", ")}</small></span></button>`).join("")}</div>` : `<p class="trt-note">Tu n'as pas encore de tirage.</p>`}</div>`);
   }
-  function see(n) { const d = S.list && S.list[n]; if (!d) return; RUN++; S.d = d; S.step = "reveal"; S.hist = 1; S.shown = 5; S.place = d.ord.slice(); histBtn(); table(); $("#trt-read").classList.add("in"); }
+  function see(n) { const d = S.list && S.list[n]; if (!d) return; RUN++; S.d = d; S.step = "reveal"; S.hist = 1; S.shown = 5; S.place = d.ord ? d.ord.slice() : NONE(); histBtn(); table(); $("#trt-read").classList.add("in"); }
 
   /* ---------- Regarder une carte de près ---------- */
   function zoom(html, txt) {
@@ -170,6 +190,9 @@
     if (a === "hist") return hist();
     if (a === "see") return see(+b.dataset.n);
     if (a === "theme") return start(b.dataset.k);
+    if (a === "mode") return setMode(+b.dataset.m);
+    if (a === "ask") { S.ask = !S.ask; return menu(); }
+    if (a === "flipc") return flipc();
     if (a === "pack") return openPack();
     if (a === "pick") return pick(b.dataset.id);
     if (a === "rand") return rand();
@@ -187,7 +210,7 @@
   async function refresh() { try { const st = await rpc("tarot_state"); if (st && st.ok) S.st = st; } catch (_) {} }
 
   async function open(ctx) {
-    if (o) return; C = ctx; S = { st: null, d: null, step: "menu", place: [], sel: null, shown: 0, hist: 0, busy: 0 }; shell();
+    if (o) return; C = ctx; S = { st: null, d: null, step: "menu", place: [], sel: null, shown: 0, hist: 0, busy: 0, ask: 0, q: "", classic: false }; try { S.classic = localStorage.getItem("wc-trt-mode") === "1"; } catch (_) {} shell();
     try {
       const st = await rpc("tarot_state");
       if (!st || !st.ok) { C.toast("Le tarot n'est pas encore ouvert."); return close(); }

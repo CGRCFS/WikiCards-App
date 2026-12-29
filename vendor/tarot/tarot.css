@@ -13,6 +13,24 @@
 @keyframes trt-pulse{50%{opacity:.45}}
 @keyframes trt-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
+/* choix du type de tirage, puis du thème */
+.trt-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:640px;margin:16px auto 0}
+.trt-mode{display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center;padding:11px 10px;border-radius:14px;border:1px solid rgba(217,180,91,.3);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.trt-mode b{font-size:.98rem}
+.trt-mode small{color:#bdb3d9;font-size:.8rem;line-height:1.3}
+.trt-mode[aria-pressed="true"]{border-color:var(--gold);background:rgba(217,180,91,.16);box-shadow:inset 0 0 0 1px var(--gold)}
+.trt-mode[aria-pressed="true"] b{color:var(--gold)}
+.trt-mode:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.trt-th.on{border-color:var(--gold);background:rgba(217,180,91,.14)}
+.trt-ask{max-width:640px;margin:12px auto 0;padding:14px;border-radius:14px;border:1px solid var(--gold);background:rgba(217,180,91,.08);animation:trt-in .3s both}
+.trt-ask label{display:block;font-family:var(--f-regal);color:var(--gold);font-size:.92rem;margin-bottom:8px}
+.trt-ask div{display:flex;gap:8px;flex-wrap:wrap}
+.trt-ask input{flex:1 1 220px;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid rgba(217,180,91,.5);background:rgba(10,8,24,.7);color:#fff;font:inherit;font-size:1rem}
+.trt-ask input::placeholder{color:#9a90b8}
+.trt-ask input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.trt-q{margin:6px auto 0;max-width:56ch;font-style:italic;color:#fff;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+.trt-hi i{font-style:normal;font-family:var(--f-body);font-size:.68rem;color:var(--mist);border:1px solid rgba(201,191,230,.4);border-radius:8px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+.trt-hi small{display:block}
 /* choix du thème */
 .trt-lead{max-width:62ch;margin:18px auto;text-align:center;line-height:1.55;color:#d8d0ee}
 .trt-themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -102,6 +120,7 @@
 
 @media (max-width:640px){
   .trt-themes{grid-template-columns:repeat(2,1fr)}
+  .trt-mode small{font-size:.74rem}
   .trt-table{--w:27vw}
   .trt-slots{gap:14px 8px;padding:12px 6px 14px}
   .trt-hand{gap:6px}
