@@ -45,7 +45,7 @@ body.pk-on{overflow:hidden}
 .pk-dots{display:flex;gap:5px}.pk-dots i{width:12px;height:12px;border-radius:50%;background:#ffffff22;border:2px solid transparent}
 .pk-dots i.pve{border-radius:3px;background:#4fb06455}.pk-dots i.boss{border-radius:3px;transform:rotate(45deg);background:#ff6b6b66}
 .pk-dots i.done{opacity:.45}.pk-dots i.on{border-color:#fff;background:#ffd84a}
-.pk-sp{flex:1}.pk-hpme{font-size:17px;white-space:nowrap}.pk-round{white-space:nowrap}.pk-heart{color:#ff6b6b}
+.pk-sp{flex:1;min-width:0}.pk-top>.pk-b,.pk-top>.pk-hpme,.pk-top>.pk-round,.pk-top>.pk-timer{flex:none}.pk-top>.pk-dots{flex:0 1 auto;min-width:0;overflow:hidden}.pk-pli{display:none}.pk-hpme{font-size:17px;white-space:nowrap}.pk-round{white-space:nowrap}.pk-heart{color:#ff6b6b}
 .pk-mid{flex:1;min-height:0;display:flex}
 .pk-syn{width:168px;padding:8px;overflow:auto;display:flex;flex-direction:column;gap:5px}
 .pk-sy{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:10px;background:#ffffff0a;border:1px solid #ffffff14;opacity:.6;cursor:pointer}
@@ -212,3 +212,5 @@ body.pk-on{overflow:hidden}
 .pk-ul-p i{position:absolute;inset:0 auto 0 0;background:#4fc79b}
 .pk-ul-p em{position:absolute;inset:0;font-style:normal;font-size:10px;line-height:16px;text-align:center}
 .pk-unl h2 small{font-size:14px;opacity:.7;margin-left:6px}
+/* téléphone : la barre du haut doit tenir sur une ligne, boutons compris (le set 3 en a un de plus) */
+@media (max-width:520px){.pk-top{gap:5px;padding:6px 5px}.pk-top .pk-b.small{padding:5px 8px}.pk-plt{display:none}.pk-pli{display:inline}.pk-round b{margin-right:0}.pk-hpme{font-size:15px}}
